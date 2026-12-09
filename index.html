@@ -823,6 +823,19 @@ details.closed-proj summary { cursor: pointer; font-weight: 700; color: var(--mu
 .bk-row.leaving { opacity: .3; }
 .bk-row input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--ok); margin: 0; cursor: pointer; }
 .bk-main { background: none; border: none; text-align: left; padding: 0; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+/* telefono: il titolo prende tutta la riga, i pulsanti vanno sotto; i giorni della settimana uno sotto l'altro */
+@media (max-width: 700px) {
+  .bk-row, .bk-rows.sortable .bk-row { grid-template-columns: auto auto minmax(0, 1fr); row-gap: 6px; }
+  .bk-row > .bk-main { grid-column-end: -1; }
+  .bk-row > .bk-right, .bk-row > .bk-h-ore { grid-column: 1 / -1; justify-self: start; padding-left: 34px; }
+  .bk-right { flex-wrap: wrap; }
+  .bk-main .bk-t { word-break: normal; overflow-wrap: anywhere; }
+  .mat-pill { font-size: 11.5px; padding: 3px 10px; }
+  .wk-grid { grid-template-columns: minmax(0, 1fr); overflow-x: visible; }
+  .wk-col { min-height: 0; }
+  .wk-nav { flex-wrap: wrap; justify-content: center; }
+  .wk-sel { max-width: 100%; }
+}
 .bk-t { font-size: 14px; font-weight: 600; }
 .bk-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
 .bk-meta .kind { font-weight: 600; }
