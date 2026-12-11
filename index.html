@@ -2183,6 +2183,7 @@ async function discSave(t, patch, msg) {
 }
 // ---- Avanzamento indicativo (4 pallini): per ricordarsi dove si era rimaste ----
 const PROG_N = 4;
+let bkComplete = null; // lo imposta la bacheca aperta: chiude un'attività dalla sua chiave
 const progOf = (key) => { const d = S.disc[discId(key)]; return d ? Math.max(0, Math.min(PROG_N, Math.round(num(d.prog)))) : 0; };
 async function setProg(t, n) {
   const me = meMember(); if (ro() || !t || !t.key) return;
@@ -2190,7 +2191,12 @@ async function setProg(t, n) {
   await discSave(t, { prog: n, progBy: me ? me.k : '', progAt: new Date().toISOString() });
   const p = String(t.key).split(':');
   if (n > 0 && p[0] === 's') { const c = S.social.find((z) => z.id === p[1]); if (c && cellOf(c, p[2]).s === 'todo') await save('social/' + c.id, { fasi: { [p[2]]: { s: 'doing' } }, agg: stamp() }); }
-  if (n === PROG_N) toast('Arrivata in fondo: quando hai finito davvero, spuntala');
+  // 4 su 4 vuol dire fatta: si chiude come con "✔ Fatto" (si apre la finestra del tempo)
+  if (n === PROG_N) {
+    let ok = false; try { ok = !!(bkComplete && bkComplete(t.key)); } catch (e) { ok = false; }
+    if (!ok) toast('4 su 4: fatta! Spuntala nella bacheca di chi l\'ha fatta per segnare il tempo');
+    render(); return;
+  }
   render();
 }
 function progDots(t, opt) {
@@ -2201,7 +2207,7 @@ function progDots(t, opt) {
     const full = i <= n;
     wrap.append(can ? h('button', { type: 'button', class: 'pd' + (full ? ' full' : ''), 'aria-label': 'Sono a ' + i + ' su ' + PROG_N + (i === n ? ' (togli)' : ''), onclick: (e) => { e.stopPropagation(); setProg(t, i === n ? i - 1 : i); } }) : h('span', { class: 'pd' + (full ? ' full' : '') }));
   }
-  if (o.big) wrap.append(h('span', { class: 'pd-l' }, n ? n + '/' + PROG_N + (n < PROG_N ? ' · in lavorazione' : ' · quasi finita') : 'Clicca un pallino quando inizi'));
+  if (o.big) wrap.append(h('span', { class: 'pd-l' }, n ? n + '/' + PROG_N + (n < PROG_N ? ' · in lavorazione' : ' · fatta') : 'Clicca un pallino quando inizi'));
   return wrap;
 }
 // Link: accetta anche indirizzi incollati senza https://
@@ -4693,6 +4699,7 @@ function renderBacheca() {
     B.nopl.length ? stat('mut', 'Da pianificare', B.nopl.length, 'senza giorno', 'bk-s-nopl') : null);
   const finish = async (it) => { const n = bkFattiOggi(m.k).length; await it.done(); await saveFatto(m.k, it); if (!it.mia && progOf(it.key)) await discSave(it.task && it.task.key ? it.task : taskFromKey(it.key, it), { prog: 0 }); const me0 = meMember(); const rv = await discOnDone(it, m.k); /* il lavoro è di chi ha la bacheca: l'account è condiviso */ toast(rv ? 'Fatto! È arrivata a ' + revName(it.task && it.task.key ? it.task : taskFromKey(it.key, it)) + ' per la revisione.' : incoraggia(n + 1, it));; try { const tk = it.task || {}; const isProg = (it.kind === 'social' && tk.f && tk.f.k === 'programmato') || (it.kind === 'extra' && tk.r && /programm/i.test(str(tk.r.t))); const cc = tk.c || (tk.r && reqCli(tk.r)); if (isProg && cc && !ro()) setTimeout(() => dlgCop(cc, mkCur()), 400); } catch (e) { /* niente */ } };
   const complete = async (it, undo) => { if (it.mia && !it.stima && !tmrOf(m.k, it.key)) { await finish(it); return; } dlgFine(m.k, it, () => finish(it), undo); };
+  bkComplete = (key) => { const it = (bkTasks(m.k).out || []).find((x) => x.key === key && !x.done0); if (!it || ro()) return false; complete(it, async () => { const tt = it.task && it.task.key ? it.task : taskFromKey(it.key, it); await discSave(tt, { prog: PROG_N - 1 }); }); return true; };
   const canTmr = !ro() && (planner() || (mine && mine.k === m.k) || (!mine && !presa));
   const row = (it, opt) => {
     const cb = h('input', { type: 'checkbox', 'aria-label': 'Segna come fatta: ' + it.cli + ' · ' + it.t, disabled: ro() });
