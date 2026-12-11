@@ -1234,7 +1234,7 @@ async function toggleAct(p, id, ok) {
   if (await save('branding/' + p.id, out)) {
     toast(nf !== fi ? 'Fase completata: ' + str(p.cliente) + ' passa a ' + FB[nf] : 'Attività aggiornata');
     const a = acts.find((z) => z.id === id); const me0 = meMember();
-    if (ok && a && me0) { const tk = taskB({ ...p, attivita: acts }, a); if (await discOnDone({ key: tk.key, task: tk }, me0.k)) toast('Fatto! È arrivata a ' + revName() + ' per la revisione.'); }
+    if (ok && a && me0) { const tk = taskB({ ...p, attivita: acts }, a); if (await discOnDone({ key: tk.key, task: tk }, me0.k)) toast('Fatto! È arrivata a ' + revName(tk) + ' per la revisione.'); }
   }
 }
 async function addAct(p, t) {
@@ -1473,7 +1473,7 @@ function renderSocial() {
   const listVis = vis.filter((c) => !(S.sHide && ndOf(c) === FS.length));
   const paused = clAll.filter((c) => c.pausa && (!qq || str(c.cliente).toLowerCase().includes(qq)));
   const dStato = (c, f) => { const dz = S.disc[discId('s:' + c.id + ':' + f.k)]; return dz ? str(dz.stato) : ''; };
-  const stOf = (c, f) => { const x = cellOf(c, f.k); if (x.s === 'done') return 'done'; if (x.s === 'blocked') return 'blocked'; const ds = dStato(c, f); if (ds === 'revisione') return 'rev'; if (ds === 'modifica') return 'mod'; if (f.k === 'programmato' && Object.values(c.progCop || {}).some((p) => p && num(p.n) > 0)) return 'doing'; if (f.k === 'approvato' && (apParz(c) || ['doing', 'done'].includes(cellOf(c, 'programmato').s) || Object.values(c.progCop || {}).some((p) => p && num(p.n) > 0))) return 'doing'; return x.s === 'doing' || progOf('s:' + c.id + ':' + f.k) ? 'doing' : 'todo'; };
+  const stOf = (c, f) => { const x = cellOf(c, f.k); if (x.s === 'done') return 'done'; if (x.s === 'blocked') return 'blocked'; const ds = dStato(c, f); if (x.s === 'doing' && (S.disc[discId('s:' + c.id + ':' + f.k)] || {}).parz) return 'doing'; if (ds === 'revisione') return 'rev'; if (ds === 'modifica') return 'mod'; if (f.k === 'programmato' && Object.values(c.progCop || {}).some((p) => p && num(p.n) > 0)) return 'doing'; if (f.k === 'approvato' && (apParz(c) || ['doing', 'done'].includes(cellOf(c, 'programmato').s) || Object.values(c.progCop || {}).some((p) => p && num(p.n) > 0))) return 'doing'; return x.s === 'doing' || progOf('s:' + c.id + ':' + f.k) ? 'doing' : 'todo'; };
   const labOf = (c, f, st) => { const p = f.k === 'approvato' && st !== 'done' ? apParz(c) : null; return p ? 'Approvato ' + num(p.n) + '/' + (num(p.tot) || postOf(c)) : STL[st]; };
   const STL = { done: 'Fatto', doing: 'In lavorazione', todo: 'Da fare', blocked: 'Bloccato', rev: 'Da rivedere', mod: 'Da sistemare' };
 
@@ -1531,7 +1531,7 @@ function renderSocial() {
   // ---- 3. Mesi successivi ----
   const months = antMonths();
   const antVis = clAll.filter((c) => !c.pausa && (!onlyMine || coinvolto(c) || months.some((mk) => AF.some((f) => antCell(c, mk, f.k).chi.includes(meK)))) && (!qq || str(c.cliente).toLowerCase().includes(qq)));
-  const antSt = (c, mk, f) => { const x = antCell(c, mk, f.k); if (x.s === 'done') return 'done'; const dz = S.disc[discId('a:' + c.id + ':' + mk + ':' + f.k)]; const ds = dz ? str(dz.stato) : ''; if (ds === 'revisione') return 'rev'; if (ds === 'modifica') return 'mod'; return x.s === 'doing' || progOf('a:' + c.id + ':' + mk + ':' + f.k) ? 'doing' : x.sess.length ? 'plan' : 'todo'; };
+  const antSt = (c, mk, f) => { const x = antCell(c, mk, f.k); if (x.s === 'done') return 'done'; const dz = S.disc[discId('a:' + c.id + ':' + mk + ':' + f.k)]; const ds = dz ? str(dz.stato) : ''; if (dz && dz.parz && x.s === 'doing') return 'doing'; if (ds === 'revisione') return 'rev'; if (ds === 'modifica') return 'mod'; return x.s === 'doing' || progOf('a:' + c.id + ':' + mk + ':' + f.k) ? 'doing' : x.sess.length ? 'plan' : 'todo'; };
   const STLA = { ...STL, plan: 'In programma' };
   const antHdr = h('div', { class: 'an-row an-hdr', 'aria-hidden': 'true' }, h('div', { class: 'sx-cl' }, ''), ...months.map((mk) => {
     const pronti = antVis.filter((c) => AF.every((f) => antCell(c, mk, f.k).s === 'done')).length;
@@ -1618,7 +1618,7 @@ function dlgCell(c, f) {
       closeDlg();
       if (await save('social/' + c.id, { fasi: { [f.k]: { s, chi, nota: nota.trim() } }, agg: stamp() })) {
         toast('Salvato');
-        if (s === 'done' && x.s !== 'done') { const me0 = meMember(); const tk = taskS(c, f); if (me0 && (await discOnDone({ key: tk.key, task: tk }, me0.k))) toast('Fatto! È arrivata a ' + revName() + ' per la revisione.'); }
+        if (s === 'done' && x.s !== 'done') { const me0 = meMember(); const tk = taskS(c, f); if (me0 && (await discOnDone({ key: tk.key, task: tk }, me0.k))) toast('Fatto! È arrivata a ' + revName(tk) + ' per la revisione.'); }
         const nuovi = chi.filter((k) => !x.chi.includes(k));
         const by = {}; nuovi.forEach((k) => { by[k] = [str(c.cliente) + ' · calendario social: ' + f.n + (S.cfg && S.cfg.scadenze && S.cfg.scadenze[f.k] ? ' (entro il ' + fmtDate(S.cfg.scadenze[f.k]) + ')' : '')]; });
         await notify(by);
@@ -2042,7 +2042,7 @@ function wkTema(k) {
 const capOf = (k) => { const m = member(k) || {}; return Math.max(1, (num(m.ore) || 6) - num(m.oreRev)); };
 // tempo indicativo di una revisione: mezz'ora per calendari e branding, un quarto d'ora per il resto
 const rvOre = (t) => { const tt = str(t && t.t).toLowerCase(); return (t && (t.kind === 'ant' || t.kind === 'brand')) || /calendario/.test(tt) ? 0.5 : 0.25; };
-const rvPending = (m) => Object.values(S.disc || {}).filter((d) => d && d.key && d.stato === 'revisione' && d.autore !== m.k && (m.admin || discRef(taskFromKey(d.key, d)) === m.k));
+const rvPending = (m) => Object.values(S.disc || {}).filter((d) => d && d.key && d.stato === 'revisione' && d.autore !== m.k && revTocca(d, m));
 // entro quando serve ogni revisione, per non bloccare la fase dopo
 const rvSubm = (d) => { const r = [...arr(d.msg)].reverse().find((x) => x && x.tipo === 'richiesta'); return (str(d.fattoAt) || str(r && r.at) || str(d.agg && d.agg.at) || today()).slice(0, 10); };
 const rvDue = (d) => { const t0 = taskFromKey(d.key, d); const sub = rvSubm(d);
@@ -2152,7 +2152,8 @@ async function savePlan(t, stima, sess, obj, desc, stato) {
 const discId = (k) => 'd_' + str(k).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
 let discOpen = null;
 function discRef(t) {
-  // tutto quello che il team chiude torna a chi coordina (admin): nessun referente di fase approva da sé
+  // di base tutto quello che il team chiude torna a chi coordina (admin); se il lavoro ha un revisore indicato (es. la grafica di Ludovica la rivede Lisa), va a lui
+  const d0 = t && t.key ? S.disc[discId(t.key)] : null; if (d0 && d0.revisore && member(d0.revisore)) return str(d0.revisore);
   if (t) return '';
   if (t.kind === 'social' && t.f) { const rr = ruoli(); const r = rr.social && rr.social[t.f.k]; return str(r && r.ref) || ''; }
   if (t.kind === 'brand' && t.p) return str(t.p.referente) || '';
@@ -2320,8 +2321,8 @@ function discBox(t) {
         const autN = altro ? ((member(d.autore) || {}).nome || 'chi l\'ha fatto') : '';
         const aChi = altro ? autN : 'chi l\'ha fatto';
         const rows = [];
-        if (can && !canRev && st !== 'revisione') rows.push(h('div', { class: 'rv-ch-row' }, h('button', { class: 'btn' + (st === 'modifica' ? ' primary' : ''), type: 'button', onclick: async () => { await discSave(t, { stato: 'revisione', autore: str(d.autore) || me.k }, { tipo: 'richiesta', t: st === 'modifica' ? 'Ho sistemato: di nuovo da rivedere' : 'Ha chiesto la revisione' }); toast('Inviata a ' + revName() + ' per la revisione'); } }, st === 'modifica' ? '✔ Ho sistemato: rimanda in revisione' : '📨 Chiedi la revisione'),
-          h('span', { class: 'meta' }, st === 'modifica' ? 'Torna a ' + revName() + ' tra le cose da rivedere.' : 'Arriva a ' + revName() + ' tra le revisioni da fare.')));
+        if (can && !canRev && st !== 'revisione') rows.push(h('div', { class: 'rv-ch-row' }, h('button', { class: 'btn' + (st === 'modifica' ? ' primary' : ''), type: 'button', onclick: async () => { const rv0 = str(d.revisore) || revDi(str(d.autore) || me.k, t); await discSave(t, { stato: 'revisione', autore: str(d.autore) || me.k, ...(rv0 ? { revisore: rv0 } : {}) }, { tipo: 'richiesta', t: st === 'modifica' ? 'Ho sistemato: di nuovo da rivedere' : 'Ha chiesto la revisione', ...(rv0 ? { tag: [rv0] } : {}) }); toast('Inviata a ' + revName(t) + ' per la revisione'); } }, st === 'modifica' ? '✔ Ho sistemato: rimanda in revisione' : '📨 Chiedi la revisione'),
+          h('span', { class: 'meta' }, st === 'modifica' ? 'Torna a ' + revName(t) + ' tra le cose da rivedere.' : 'Arriva a ' + revName(t) + ' tra le revisioni da fare.')));
         if (canRev) {
           const sel = revScelta[t.key] || '';
           const pick = (k) => { revScelta[t.key] = sel === k ? '' : k; draw(); };
@@ -2609,7 +2610,12 @@ function rvAutori(t, me) {
   if (t.kind === 'ant' && t.c && t.mk && t.f && t.f.k === 'revisione') antCell(t.c, t.mk, 'testi').chi.forEach((k) => out.add(k));
   return [...out].filter((k) => k && k !== (me && me.k) && member(k));
 }
-const revName = () => { const a = S.team.find((m) => m.admin); return a ? a.nome : 'Camilla'; };
+const revName = (t) => { const r = t ? discRef(t) : ''; if (r && member(r)) return member(r).nome; const a = S.team.find((m) => m.admin); return a ? a.nome : 'Camilla'; };
+// Chi rivede il lavoro di chi: la grafica di Ludovica (una parte del calendario) la rivede Lisa
+const REV_DI = { ludovica: { grafica: 'lisa' } };
+const revDi = (byK, t) => { const fk = t && t.f && t.f.k; const r = (REV_DI[byK] || {})[fk]; return r && member(r) && r !== byK ? r : ''; };
+// a chi tocca una revisione: al revisore indicato, se c'è; altrimenti a chi coordina
+const revTocca = (d, m) => d && m && (d.revisore && member(d.revisore) ? d.revisore === m.k : (m.admin || discRef(taskFromKey(d.key, d)) === m.k));
 const discTagDraft = {};
 // Supporto: un'attività passa a chi aiuta, ma resta visibile (con etichetta) a chi la seguiva
 const suppOf = (c, fk) => { const x = c && c.fasi && c.fasi[fk] && c.fasi[fk].supp; return x && typeof x === 'object' && str(x.k) ? { k: str(x.k), per: arr(x.per).map(str) } : null; };
@@ -2784,7 +2790,16 @@ async function discOnDone(it, byK) {
   if (isRev) { if (cur.stato === 'revisione' || cur.stato === 'modifica') return false; await discSave(t, { autore: str(cur.autore) || byK, fattoAt: today() }, null); return false; }
   if (cur.stato === 'ok') return false;
   if (cur.stato === 'revisione' && cur.autore === byK && cur.fattoAt === today()) return true;
-  await discSave(t, { stato: 'revisione', autore: byK, fattoAt: today() }, { tipo: 'richiesta', t: 'Ha completato l\'attività: è pronta da rivedere' });
+  const rv = revDi(byK, t);
+  if (rv) {
+    // ha fatto la sua parte, non tutta la fase: la fase resta "ci stanno lavorando" (arancione) e la sua parte va in revisione al revisore
+    const rvN = member(rv).nome;
+    await discSave(t, { stato: 'revisione', autore: byK, fattoAt: today(), revisore: rv, parz: true }, { tipo: 'richiesta', t: 'Ha finito la sua parte di ' + str(t.f.n).toLowerCase() + ': pronta da rivedere per ' + rvN, tag: [rv] });
+    try { if (t.kind === 'ant' && t.c && t.mk) await saveAnt(t.c, t.mk, t.f.k, { s: 'doing' }); else if (t.kind === 'social' && t.c) await save('social/' + t.c.id, { fasi: { [t.f.k]: { s: 'doing' } }, agg: stamp() }); } catch (e) { /* niente */ }
+    try { notifyTag([rv], 'Da rivedere: ' + str(t.f.n).toLowerCase() + ' fatta da ' + ((member(byK) || {}).nome || ''), t); } catch (e) { /* niente */ }
+    return true;
+  }
+  await discSave(t, { stato: 'revisione', autore: byK, fattoAt: today(), revisore: '', parz: false }, { tipo: 'richiesta', t: 'Ha completato l\'attività: è pronta da rivedere' });
   return true;
 }
 function dlgPlan(t) {
@@ -4641,7 +4656,7 @@ function renderTempi() {
 function renderBacheca() {
   const mine = meMember();
   if (!S.bk || !member(S.bk)) S.bk = (mine && mine.k) || S.who || (S.team[0] && S.team[0].k) || null;
-  if (mine) { const b = bkBuckets(mine.k).B; const nr = Object.values(S.disc || {}).filter((d) => d && d.key && ((d.stato === 'revisione' && d.autore !== mine.k && (mine.admin || discRef(taskFromKey(d.key, d)) === mine.k)) || (d.stato === 'modifica' && d.autore === mine.k))).length; const n = b.oggi.length + b.late.length + nr + tagsFor(mine.k).length; $('tab-bacheca-n').textContent = n || ''; } else $('tab-bacheca-n').textContent = '';
+  if (mine) { const b = bkBuckets(mine.k).B; const nr = Object.values(S.disc || {}).filter((d) => d && d.key && ((d.stato === 'revisione' && d.autore !== mine.k && revTocca(d, mine)) || (d.stato === 'modifica' && d.autore === mine.k))).length; const n = b.oggi.length + b.late.length + nr + tagsFor(mine.k).length; $('tab-bacheca-n').textContent = n || ''; } else $('tab-bacheca-n').textContent = '';
   $('bk-who').replaceChildren(...S.team.map((m) => { const tr = tmrList(m.k).find((x) => x.start); return h('button', { class: 'who-chip', type: 'button', 'aria-pressed': String(S.bk === m.k), title: tr ? 'In focus su: ' + str(tr.cli) + ' · ' + str(tr.t) : null, onclick: () => { S.bk = m.k; renderBacheca(); } }, av(m.k, true), m.nome + (mine && mine.k === m.k ? ' (tu)' : ''), tr ? h('span', { class: 'who-focus', 'aria-label': 'in focus' }, '⏱') : null); }));
   const m = member(S.bk);
   $('bk-title').textContent = m ? (mine && mine.k === m.k ? 'La mia bacheca' : 'La bacheca di ' + m.nome) : 'La mia bacheca';
@@ -4668,7 +4683,7 @@ function renderBacheca() {
     stat('', d1Label, B.dom.length, 'attività', 'bk-s-dom'),
     stat('', 'Entro ' + fmtDay(wEnd), B.sett.length, 'attività', 'bk-s-sett'),
     B.nopl.length ? stat('mut', 'Da pianificare', B.nopl.length, 'senza giorno', 'bk-s-nopl') : null);
-  const finish = async (it) => { const n = bkFattiOggi(m.k).length; await it.done(); await saveFatto(m.k, it); if (!it.mia && progOf(it.key)) await discSave(it.task && it.task.key ? it.task : taskFromKey(it.key, it), { prog: 0 }); const me0 = meMember(); const rv = await discOnDone(it, me0 ? me0.k : m.k); toast(rv ? 'Fatto! È arrivata a ' + revName() + ' per la revisione.' : incoraggia(n + 1, it));; try { const tk = it.task || {}; const isProg = (it.kind === 'social' && tk.f && tk.f.k === 'programmato') || (it.kind === 'extra' && tk.r && /programm/i.test(str(tk.r.t))); const cc = tk.c || (tk.r && reqCli(tk.r)); if (isProg && cc && !ro()) setTimeout(() => dlgCop(cc, mkCur()), 400); } catch (e) { /* niente */ } };
+  const finish = async (it) => { const n = bkFattiOggi(m.k).length; await it.done(); await saveFatto(m.k, it); if (!it.mia && progOf(it.key)) await discSave(it.task && it.task.key ? it.task : taskFromKey(it.key, it), { prog: 0 }); const me0 = meMember(); const rv = await discOnDone(it, m.k); /* il lavoro è di chi ha la bacheca: l'account è condiviso */ toast(rv ? 'Fatto! È arrivata a ' + revName(it.task && it.task.key ? it.task : taskFromKey(it.key, it)) + ' per la revisione.' : incoraggia(n + 1, it));; try { const tk = it.task || {}; const isProg = (it.kind === 'social' && tk.f && tk.f.k === 'programmato') || (it.kind === 'extra' && tk.r && /programm/i.test(str(tk.r.t))); const cc = tk.c || (tk.r && reqCli(tk.r)); if (isProg && cc && !ro()) setTimeout(() => dlgCop(cc, mkCur()), 400); } catch (e) { /* niente */ } };
   const complete = async (it, undo) => { if (it.mia && !it.stima && !tmrOf(m.k, it.key)) { await finish(it); return; } dlgFine(m.k, it, () => finish(it), undo); };
   const canTmr = !ro() && (planner() || (mine && mine.k === m.k) || (!mine && !presa));
   const row = (it, opt) => {
@@ -4818,7 +4833,7 @@ function renderBacheca() {
   const vant = bkVantaggioEl(m, B);
   // revisione: cosa aspetta me, cosa devo sistemare, cosa ho già fatto
   const dlist = Object.values(S.disc || {}).filter((d) => d && d.key);
-  const revFor = (d) => m.admin || discRef(taskFromKey(d.key, d)) === m.k;
+  const revFor = (d) => revTocca(d, m);
   const daRiv = dlist.filter((d) => d.stato === 'revisione' && d.autore !== m.k && revFor(d)).sort((a, b) => str(a.fattoAt || a.agg).localeCompare(str(b.fattoAt || b.agg)));
   const daSist = dlist.filter((d) => d.stato === 'modifica' && d.autore === m.k);
   // le revisioni divise per quanto sono urgenti per chi le deve dare
@@ -5559,7 +5574,7 @@ function renderHome() {
   let mio = null;
   if (me) {
     const B = bkBuckets(me.k).B;
-    const nRiv = Object.values(S.disc || {}).filter((d) => d && d.key && d.stato === 'revisione' && d.autore !== me.k && (me.admin || discRef(taskFromKey(d.key, d)) === me.k)).length;
+    const nRiv = Object.values(S.disc || {}).filter((d) => d && d.key && d.stato === 'revisione' && d.autore !== me.k && revTocca(d, me)).length;
     const nSist = Object.values(S.disc || {}).filter((d) => d && d.stato === 'modifica' && d.autore === me.k).length;
     const nLav = (() => { const seen = new Set(); [...B.late, ...B.oggi, ...B.dom, ...B.sett, ...B.dopo, ...B.nopl].forEach((it) => { if (!it.mia && it.key && progOf(it.key) > 0) seen.add(it.key); }); return seen.size; })();
     const nTag = tagsFor(me.k).length;
