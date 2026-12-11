@@ -461,6 +461,19 @@ details.closed-proj summary { cursor: pointer; font-weight: 700; color: var(--mu
 .disc-links li { display: flex; gap: 8px; align-items: center; font-size: 13px; } .disc-links a { font-weight: 700; color: var(--ink); word-break: break-all; }
 .disc-links .meta { color: var(--muted); font-size: 12px; margin-left: auto; }
 .disc-row { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+.img-strip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.img-strip:empty { display: none; }
+.img-th { position: relative; display: inline-block; }
+.img-th img, .img-show img { width: 92px; height: 70px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); cursor: zoom-in; display: block; background: var(--todo-bg); }
+.img-th .x { position: absolute; top: -7px; right: -7px; width: 22px; height: 22px; border-radius: 50%; background: var(--panel); border: 1px solid var(--line); line-height: 1; padding: 0; }
+.img-show { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.img-show img { width: 140px; height: 100px; }
+.img-hint { font-size: 12px; color: var(--muted, #667); }
+.img-view { position: fixed; inset: 0; z-index: 3000; background: rgba(10,12,20,.82); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.img-view img { max-width: 100%; max-height: calc(100vh - 90px); border-radius: 8px; box-shadow: 0 10px 40px rgba(0,0,0,.4); background: #fff; }
+.img-view .iv-btn { position: absolute; background: rgba(255,255,255,.92); border: none; border-radius: 999px; width: 42px; height: 42px; font-size: 20px; cursor: pointer; }
+.img-view .iv-x { top: 14px; right: 14px; } .img-view .iv-p { left: 14px; top: 50%; } .img-view .iv-n { right: 14px; top: 50%; }
+.img-view .iv-c { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); color: #fff; font-size: 13px; }
 .disc-in { flex: 1; min-width: 160px; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 13px; }
 .disc-ta { flex: 1; min-width: 200px; min-height: 60px; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 13px; resize: vertical; }
 .disc-rev { display: flex; gap: 8px; flex-wrap: wrap; } .disc-rev:empty { display: none; }
@@ -2185,6 +2198,50 @@ function dlgLink(t) {
   openDlg('🔗 Aggiungi un link', str(t.cli) + ' · ' + str(t.t), [field('Link', u), field('Nome', n)], [h('button', { class: 'btn', type: 'button', onclick: closeDlg }, 'Annulla'), h('button', { class: 'btn primary', type: 'button', onclick: go }, 'Aggiungi')]);
   setTimeout(() => u.focus(), 30);
 }
+// ---- Immagini nei commenti e nelle modifiche: incollare uno screen (Ctrl/Cmd+V), trascinarlo o sceglierlo ----
+function imgView(list, i0) {
+  const L = arr(list).filter(Boolean); if (!L.length) return; let i = Math.max(0, Math.min(i0 || 0, L.length - 1));
+  const im = h('img', { alt: 'Immagine allegata' }); const cnt = h('div', { class: 'iv-c' });
+  const show = () => { im.src = L[i]; cnt.textContent = L.length > 1 ? (i + 1) + ' di ' + L.length : ''; };
+  const close = () => { el.remove(); document.removeEventListener('keydown', key, true); };
+  const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } else if (e.key === 'ArrowRight' && L.length > 1) { i = (i + 1) % L.length; show(); } else if (e.key === 'ArrowLeft' && L.length > 1) { i = (i - 1 + L.length) % L.length; show(); } };
+  const el = h('div', { class: 'img-view', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Immagine', onclick: (e) => { if (e.target === el) close(); } }, im, cnt,
+    h('button', { class: 'iv-btn iv-x', type: 'button', 'aria-label': 'Chiudi', onclick: close }, '×'),
+    L.length > 1 ? h('button', { class: 'iv-btn iv-p', type: 'button', 'aria-label': 'Precedente', onclick: () => { i = (i - 1 + L.length) % L.length; show(); } }, '‹') : null,
+    L.length > 1 ? h('button', { class: 'iv-btn iv-n', type: 'button', 'aria-label': 'Successiva', onclick: () => { i = (i + 1) % L.length; show(); } }, '›') : null);
+  show(); document.body.append(el); document.addEventListener('keydown', key, true);
+}
+function imgsShow(list) { const L = arr(list).filter(Boolean); if (!L.length) return null; return h('div', { class: 'img-show' }, L.map((u, i) => h('img', { src: u, alt: 'Immagine allegata ' + (i + 1), loading: 'lazy', title: 'Clicca per ingrandire', onclick: () => imgView(L, i) }))); }
+const imgDrafts = {};
+function imgPicker(list0) {
+  const st = { list: arr(list0).filter(Boolean), busy: 0 };
+  const strip = h('div', { class: 'img-strip' });
+  const fin = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: () => { const fl = [...(fin.files || [])]; fin.value = ''; add(fl); } });
+  const draw = () => strip.replaceChildren(...st.list.map((u, i) => h('span', { class: 'img-th' }, h('img', { src: u, alt: 'Immagine ' + (i + 1), onclick: () => imgView(st.list, i) }), h('button', { class: 'x', type: 'button', 'aria-label': 'Togli immagine', onclick: () => { st.list.splice(i, 1); draw(); } }, '×'))), ...(st.busy ? [h('span', { class: 'meta' }, 'Carico l\'immagine…')] : []));
+  async function add(files) {
+    const im = arr(files).filter((f) => f && /^image\//.test(f.type)); if (!im.length) return;
+    let assets = null; try { assets = await claude.use('assets'); } catch (e) { assets = null; }
+    if (!assets) { toast('Da qui non si possono caricare immagini: usa un link di Drive'); return; }
+    for (const f0 of im) {
+      if (f0.size > 20 * 1024 * 1024) { toast('Immagine troppo grande (massimo 20 MB)'); continue; }
+      const f = f0.name && f0.name !== 'image.png' ? f0 : new File([f0], 'screen-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.' + ((f0.type.split('/')[1] || 'png').replace('jpeg', 'jpg')), { type: f0.type });
+      st.busy++; draw();
+      try { const r = await assets.upload(f); const u = (r && r.url) || (r && r.id ? '/_blob/' + r.id : ''); if (u) st.list.push(u); }
+      catch (e) { toast('Non sono riuscita a caricare l\'immagine. Riprova'); }
+      st.busy--; draw();
+    }
+  }
+  const onPaste = (e) => { const fl = [...(((e.clipboardData || {}).items) || [])].filter((it) => it.kind === 'file' && /^image\//.test(it.type)).map((it) => it.getAsFile()).filter(Boolean); if (fl.length) { e.preventDefault(); add(fl); } };
+  const attach = (el) => { if (!el) return el; el.addEventListener('paste', onPaste);
+    el.addEventListener('dragover', (e) => { if ([...((e.dataTransfer || {}).items || [])].some((x) => x.kind === 'file')) e.preventDefault(); });
+    el.addEventListener('drop', (e) => { const fl = [...((e.dataTransfer || {}).files || [])].filter((f) => /^image\//.test(f.type)); if (fl.length) { e.preventDefault(); add(fl); } });
+    if (el.placeholder && el.placeholder.indexOf('screen') < 0) el.placeholder += ' Puoi anche incollare uno screen (Ctrl+V).';
+    return el; };
+  const btn = h('button', { type: 'button', class: 'btn img-add', title: 'Scegli un\'immagine, oppure copia uno screen e incollalo nel testo con Ctrl+V (Cmd+V sul Mac)', onclick: () => fin.click() }, '🖼 Immagine');
+  draw();
+  return { strip, btn, fin, attach, list: () => [...st.list], busy: () => st.busy > 0, clear: () => { st.list = []; draw(); } };
+}
+const imgDraft = (k) => (imgDrafts[k] = imgDrafts[k] || imgPicker());
 const discRapido = {};
 function discBox(t) {
   const wrap = h('div', { class: 'disc' });
@@ -2220,20 +2277,23 @@ function discBox(t) {
     } });
     // commento
     const ta = h('textarea', { class: 'disc-ta', placeholder: 'Scrivi un commento o una domanda… Per chiamare qualcuno usa @ e il nome, o i pulsanti qui sotto.' });
+    const pic = imgDraft(t.key); pic.attach(ta);
+    const picM = imgDraft(t.key + '#mod');
     const tags = new Set(discTagDraft[t.key] || []);
     const tagRow = h('div', { class: 'disc-tags', role: 'group', 'aria-label': 'Tagga qualcuno' }, h('span', { class: 'meta' }, 'Tagga:'), S.team.filter((x) => !me || x.k !== me.k).map((x) => {
       const b = h('button', { type: 'button', class: 'tag-chip', 'aria-pressed': String(tags.has(x.k)), onclick: () => { if (tags.has(x.k)) tags.delete(x.k); else tags.add(x.k); b.setAttribute('aria-pressed', String(tags.has(x.k))); discTagDraft[t.key] = [...tags]; } }, '@' + x.nome);
       return b;
     }), (() => { const rb = h('button', { type: 'button', class: 'tag-chip rapido', title: 'Chi viene taggato lo trova in cima, in "Rispondi presto"', 'aria-pressed': String(!!discRapido[t.key]), onclick: () => { discRapido[t.key] = !discRapido[t.key]; rb.setAttribute('aria-pressed', String(!!discRapido[t.key])); } }, '⚡ Serve una risposta rapida'); return rb; })());
     const send = async () => {
-      const x = ta.value.trim(); if (!x) { ta.focus(); return; }
+      const x = ta.value.trim(); const imgs = pic.list(); if (pic.busy()) { toast('Aspetta un attimo: sto ancora caricando l\'immagine'); return; } if (!x && !imgs.length) { ta.focus(); return; }
       const all = new Set(tags); S.team.forEach((m0) => { const re = new RegExp('@' + m0.nome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i'); if (re.test(x)) all.add(m0.k); });
       if (me) all.delete(me.k);
       const tag = [...all];
       delete discTagDraft[t.key];
       const rap = !!discRapido[t.key] && tag.length > 0; delete discRapido[t.key];
-      await discSave(t, {}, tag.length ? { tipo: 'commento', t: x, tag, ...(rap ? { rapido: true } : {}) } : { tipo: 'commento', t: x });
-      if (tag.length) { toast('Inviato: ' + tag.map((k) => (member(k) || {}).nome).join(', ') + ' lo trova nella sua bacheca.'); notifyTag(tag, x, t); }
+      const im = imgs.length ? { img: imgs } : {}; pic.clear();
+      await discSave(t, {}, tag.length ? { tipo: 'commento', t: x, tag, ...im, ...(rap ? { rapido: true } : {}) } : { tipo: 'commento', t: x, ...im });
+      if (tag.length) { toast('Inviato: ' + tag.map((k) => (member(k) || {}).nome).join(', ') + ' lo trova nella sua bacheca.'); notifyTag(tag, x || ('🖼 ' + (imgs.length === 1 ? 'Un\'immagine' : imgs.length + ' immagini')), t); }
     };
     // revisione
     // approvare con un complimento: arriva in evidenza a chi l'ha fatto, anche in cima alla sua bacheca
@@ -2244,8 +2304,8 @@ function discBox(t) {
         if (d.autore && d.autore !== me.k) { try { await save('bacheca/' + d.autore, { messaggio: { at: new Date().toISOString(), da: me.k, id: 'bravo-' + Date.now().toString(36), letto: false, titolo: '👏 Un bel feedback da ' + me.nome, t: (str(t.cli) ? str(t.cli) + ' · ' : '') + str(t.t) + '\n\n' + x } }); } catch (e) { /* niente */ } }
         toast('Approvato con un complimento: le arriva in evidenza');
       } }, '👏 Approva e manda')));
-    const modBox = h('div', { class: 'disc-mod', hidden: true }, h('textarea', { class: 'disc-ta', id: 'disc-mod-t', placeholder: 'Cosa va modificato?' }),
-      h('div', { class: 'btn-row' }, h('button', { class: 'btn', type: 'button', onclick: () => { modBox.hidden = true; } }, 'Annulla'), h('button', { class: 'btn danger', type: 'button', onclick: async () => { const x = modBox.querySelector('textarea').value.trim(); if (!x) { modBox.querySelector('textarea').focus(); return; } await discSave(t, { stato: 'modifica', esitoBy: me.k, esitoAt: today() }, { tipo: 'modifica', t: x }); toast('Segnata da modificare'); } }, 'Invia le modifiche')));
+    const modBox = h('div', { class: 'disc-mod', hidden: true }, picM.attach(h('textarea', { class: 'disc-ta', id: 'disc-mod-t', placeholder: 'Cosa va modificato?' })), picM.strip,
+      h('div', { class: 'btn-row' }, picM.fin, picM.btn, h('button', { class: 'btn', type: 'button', onclick: () => { modBox.hidden = true; } }, 'Annulla'), h('button', { class: 'btn danger', type: 'button', onclick: async () => { const x = modBox.querySelector('textarea').value.trim(); const imgs = picM.list(); if (picM.busy()) { toast('Aspetta un attimo: sto ancora caricando l\'immagine'); return; } if (!x && !imgs.length) { modBox.querySelector('textarea').focus(); return; } picM.clear(); await discSave(t, { stato: 'modifica', esitoBy: me.k, esitoAt: today() }, { tipo: 'modifica', t: x, ...(imgs.length ? { img: imgs } : {}) }); toast('Segnata da modificare'); } }, 'Invia le modifiche')));
     wrap.replaceChildren(
       String(t.key).indexOf('mio-') === 0 ? null : h('div', { class: 'disc-prog' }, h('span', { class: 'fld', style: 'margin:0' }, 'A che punto sei'), progDots(t, { big: true }),
         !ro() && meMember() ? h('span', { style: 'margin-left:auto; display:inline-flex; align-items:center; gap:6px' }, h('span', { class: 'meta' }, urgKey(t.key) || (t.r && t.r.urg) ? 'Urgente' : 'Urgente?'), urgBtn({ key: t.key, task: t, kind: t.kind, cli: t.cli, t: t.t, urg0: false })) : null),
@@ -2267,8 +2327,9 @@ function discBox(t) {
       modBox,
       bravoBox,
       modPanel(t),
-      h('div', { class: 'disc-thread' }, msgs.length ? msgs.map((m) => h('div', { class: 'disc-msg ' + str(m.tipo) + (me && arr(m.tag).includes(me.k) ? ' per-me' : '') }, av(m.by, true), h('div', null, h('div', { class: 'meta' }, ((member(m.by) || {}).nome || 'Qualcuno') + ' · ' + fmtWhen(m.at) + (m.tipo === 'ok' ? ' · approvato' : m.tipo === 'modifica' ? ' · da modificare' : '') + (m.modAt ? ' · modificato' : ''), me && !ro() && m.by === me.k && ['commento', 'modifica', 'bravo'].includes(str(m.tipo)) ? h('button', { class: 'msg-edit', type: 'button', title: 'Modifica il tuo messaggio', onclick: () => msgEdit(t, m) }, '✎ Modifica') : null), arr(m.tag).length ? h('div', { class: 'disc-tagged' }, arr(m.tag).map((k) => h('span', { class: 'tag-pill' }, '@' + ((member(k) || {}).nome || k)))) : null, m.tipo === 'revisione' && m.rv ? rvCard(t, m) : discTxt(m)))) : null),
-      can ? h('div', { class: 'disc-row' }, ta, h('button', { class: 'btn primary', type: 'button', onclick: send }, 'Invia')) : null,
+      h('div', { class: 'disc-thread' }, msgs.length ? msgs.map((m) => h('div', { class: 'disc-msg ' + str(m.tipo) + (me && arr(m.tag).includes(me.k) ? ' per-me' : '') }, av(m.by, true), h('div', null, h('div', { class: 'meta' }, ((member(m.by) || {}).nome || 'Qualcuno') + ' · ' + fmtWhen(m.at) + (m.tipo === 'ok' ? ' · approvato' : m.tipo === 'modifica' ? ' · da modificare' : '') + (m.modAt ? ' · modificato' : ''), me && !ro() && m.by === me.k && ['commento', 'modifica', 'bravo'].includes(str(m.tipo)) ? h('button', { class: 'msg-edit', type: 'button', title: 'Modifica il tuo messaggio', onclick: () => msgEdit(t, m) }, '✎ Modifica') : null), arr(m.tag).length ? h('div', { class: 'disc-tagged' }, arr(m.tag).map((k) => h('span', { class: 'tag-pill' }, '@' + ((member(k) || {}).nome || k)))) : null, m.tipo === 'revisione' && m.rv ? rvCard(t, m) : discTxt(m), imgsShow(m.img)))) : null),
+      can ? h('div', { class: 'disc-row' }, ta, h('div', { style: 'display:flex; flex-direction:column; gap:6px' }, h('button', { class: 'btn primary', type: 'button', onclick: send }, 'Invia'), pic.fin, pic.btn)) : null,
+      can ? pic.strip : null,
       can ? tagRow : null);
   };
   discOpen = draw; draw();
@@ -2277,7 +2338,7 @@ function discBox(t) {
 // ---- La revisione: originale, osservazioni e nuova versione in una schermata ampia ----
 const RV_MAX = 520;
 function discTxt(m) {
-  const x = str(m.t);
+  const x = str(m.t); if (!x) return null;
   if (x.length <= RV_MAX) return h('div', { class: 'disc-t' }, ...linkify(x));
   return h('div', null, h('div', { class: 'disc-t' }, ...linkify(x.slice(0, 260).replace(/\s+\S*$/, '') + '…')),
     h('button', { class: 'btn sm', type: 'button', style: 'margin-top:4px', onclick: () => rvLayer('Commento di ' + ((member(m.by) || {}).nome || 'qualcuno'), fmtWhen(m.at), [h('div', { class: 'rv-sec' }, h('div', { class: 'rv-txt' }, ...linkify(x)))]) }, 'Leggi tutto'));
@@ -2286,10 +2347,11 @@ function discTxt(m) {
 function msgEdit(t, m) {
   const me = meMember(); if (!me || ro()) return;
   const ta = h('textarea', { class: 'disc-ta rv-ta', rows: '8' }); ta.value = str(m.t);
-  rvLayer('✎ Modifica il messaggio', str(t.cli) + ' · ' + str(t.t), [ta], [h('button', { class: 'btn', type: 'button', onclick: rvClose }, 'Annulla'), h('button', { class: 'btn primary', type: 'button', onclick: async () => {
-    const x = ta.value.trim(); if (!x) { ta.focus(); return; }
+  const pk = imgPicker(m.img); pk.attach(ta);
+  rvLayer('✎ Modifica il messaggio', str(t.cli) + ' · ' + str(t.t), [ta, pk.strip, h('div', null, pk.fin, pk.btn)], [h('button', { class: 'btn', type: 'button', onclick: rvClose }, 'Annulla'), h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+    const x = ta.value.trim(); const imgs = pk.list(); if (pk.busy()) { toast('Aspetta un attimo: sto ancora caricando l\'immagine'); return; } if (!x && !imgs.length) { ta.focus(); return; }
     const cur = S.disc[discId(t.key)] || {};
-    const msg = arr(cur.msg).map((z) => z.id === m.id ? { ...z, t: x, modAt: new Date().toISOString() } : z);
+    const msg = arr(cur.msg).map((z) => z.id === m.id ? { ...z, t: x, img: imgs, modAt: new Date().toISOString() } : z);
     await discSave(t, { msg }); rvClose(); toast('Messaggio aggiornato');
   } }, 'Salva')]);
 }
@@ -3684,11 +3746,12 @@ function dlgMod(t0, opt) {
     tp.addEventListener('change', () => { if (!chiTouched) { const k = modChi0(t0, tp.value); if (k) ch.value = k; } });
     const po = h('input', { type: 'text', placeholder: 'Su quale post o parte (es. Post 4, palette, homepage)' });
     const co = h('textarea', { placeholder: 'Cosa va cambiato' }); co.rows = 2;
+    const pk = imgPicker(); pk.attach(co);
     const dd = h('input', { type: 'date' }); dd.value = isWork(today()) ? today() : nextWorkday();
     const hh = modSel(MH, '0.25', 'Tempo');
-    const r = { tp, ch, po, co, dd, hh };
-    const el = h('div', { class: 'mod-row' }, h('div', { class: 'mod-r1' }, po, rows.length ? h('button', { class: 'x', type: 'button', 'aria-label': 'Togli questa modifica', onclick: () => { rows.splice(rows.indexOf(r), 1); el.remove(); } }, '×') : h('span')), co,
-      h('div', { class: 'mod-r2' }, tp, ch, dd, hh));
+    const r = { tp, ch, po, co, dd, hh, pk };
+    const el = h('div', { class: 'mod-row' }, h('div', { class: 'mod-r1' }, po, rows.length ? h('button', { class: 'x', type: 'button', 'aria-label': 'Togli questa modifica', onclick: () => { rows.splice(rows.indexOf(r), 1); el.remove(); } }, '×') : h('span')), co, pk.strip,
+      h('div', { class: 'mod-r2' }, tp, ch, dd, hh, pk.fin, pk.btn));
     rows.push(r); box.append(el); return r;
   };
   addRow();
@@ -3699,7 +3762,10 @@ function dlgMod(t0, opt) {
     field(interna ? 'Note' : 'Messaggio del cliente', msgI)
   ];
   const foot = [h('span', { class: 'meta' }, interna ? 'Quando sono fatte, chi le ha chieste lo vede e le ricontrolla.' : 'Quando sono tutte fatte, chi le ha chieste lo vede e le rimanda al cliente.'), h('div', { class: 'btn-row' }, h('button', { class: 'btn', type: 'button', onclick: closeDlg }, 'Annulla'), h('button', { class: 'btn primary', type: 'button', onclick: async () => {
-    const ok = rows.filter((r) => r.co.value.trim());
+    let ok = rows.filter((r) => r.co.value.trim());
+    if (rows.some((r) => r.pk.busy())) { toast('Aspetta un attimo: sto ancora caricando le immagini'); return; }
+    rows.forEach((r) => { if (!r.co.value.trim() && r.pk.list().length) r.co.value = 'Vedi immagine'; });
+    ok = rows.filter((r) => r.co.value.trim());
     if (!ok.length) { (rows[0] || {}).co && rows[0].co.focus(); toast('Scrivi almeno una modifica'); return; }
     const senza = ok.find((r) => !r.ch.value); if (senza) { senza.ch.focus(); toast('Scegli chi fa ogni modifica'); return; }
     const cliN = t0 ? str(t0.cli) : cliI.value.trim(); if (!cliN) { cliI.focus(); toast('Scrivi il cliente'); return; }
@@ -3707,7 +3773,7 @@ function dlgMod(t0, opt) {
     const at = new Date().toISOString(); const by = me ? me.k : ''; const notif = {}; let n = 0;
     for (const r of ok) {
       const id = 'm' + Date.now().toString(36) + newId();
-      const doc = { cliN, rif: t0 ? t0.key : '', lav: t0 ? modLabel(t0) : lavI.value.trim(), kind: t0 ? str(t0.kind) : '', giro, post: r.po.value.trim(), cosa: r.co.value.trim(), tipo: r.tp.value, chi: r.ch.value, d: r.dd.value || today(), h: num(r.hh.value) || 0.25, msgCli: msgI.value.trim(), fonte: interna ? 'interna' : 'cliente', stato: 'aperta', by, at, agg: stamp() };
+      const doc = { cliN, rif: t0 ? t0.key : '', lav: t0 ? modLabel(t0) : lavI.value.trim(), kind: t0 ? str(t0.kind) : '', giro, post: r.po.value.trim(), cosa: r.co.value.trim(), tipo: r.tp.value, chi: r.ch.value, d: r.dd.value || today(), h: num(r.hh.value) || 0.25, msgCli: msgI.value.trim(), fonte: interna ? 'interna' : 'cliente', stato: 'aperta', by, at, agg: stamp(), ...(r.pk.list().length ? { img: r.pk.list() } : {}) };
       if (await save('modifiche/' + id, doc, 'set')) { n++; (notif[doc.chi] = notif[doc.chi] || []).push(cliN + (interna ? ' · modifica da fare' : ' · modifica del cliente') + (doc.post ? ' (' + doc.post + ')' : '') + ': ' + doc.cosa.slice(0, 120)); }
     }
     if (n) { toast(n === 1 ? 'Modifica mandata: la trova in cima alla sua bacheca' : n + ' modifiche mandate: le trovano in cima alla bacheca'); await notify(notif); }
@@ -3729,12 +3795,13 @@ async function modInviata(list) {
 function dlgModEdit(x) {
   const can = !ro();
   const co = h('textarea', { disabled: !can }); co.value = str(x.cosa); co.rows = 3;
+  const pk = imgPicker(x.img); if (can) pk.attach(co);
   const po = h('input', { type: 'text', disabled: !can }); po.value = str(x.post);
   const tp = modSel(MT, MT[x.tipo] ? x.tipo : 'altro', 'Tipo'); const ch = modSel(modWho(), str(x.chi), 'Chi la fa');
   const dd = h('input', { type: 'date', disabled: !can }); dd.value = str(x.d);
   const hh = modSel(MH, String(num(x.h) || 0.25), 'Tempo'); if (!MH[num(x.h)]) hh.append(h('option', { value: String(num(x.h)) }, fmtH(num(x.h)))), hh.value = String(num(x.h));
   const body = [h('p', { class: 'meta', style: 'margin:0' }, str(x.cliN) + (x.lav ? ' · ' + str(x.lav) : '') + ' · chiesta da ' + ((member(x.by) || {}).nome || 'qualcuno') + ' il ' + fmtWhen(x.at) + (num(x.giro) > 1 ? ' · giro ' + num(x.giro) : '')),
-    field('Su quale post o parte', po), field('Cosa va cambiato', co), h('div', { class: 'mod-r2' }, tp, ch, dd, hh),
+    field('Su quale post o parte', po), field('Cosa va cambiato', h('div', null, co, can ? h('div', { style: 'display:flex; gap:8px; align-items:center; margin-top:6px; flex-wrap:wrap' }, pk.strip, pk.fin, pk.btn) : imgsShow(x.img))), h('div', { class: 'mod-r2' }, tp, ch, dd, hh),
     x.msgCli ? field('Messaggio del cliente', h('div', { class: 'mod-msg' }, ...linkify(str(x.msgCli)))) : null,
     x.rif ? h('button', { class: 'btn', type: 'button', onclick: () => { closeDlg(); dlgDisc(x.rif, { cli: x.cliN, t: x.lav }); } }, '↗ Apri il lavoro (materiali e commenti)') : null];
   const foot = !can ? [h('span'), h('button', { class: 'btn', type: 'button', onclick: closeDlg }, 'Chiudi')] : [
@@ -3742,7 +3809,8 @@ function dlgModEdit(x) {
     h('div', { class: 'btn-row' }, h('button', { class: 'btn', type: 'button', onclick: closeDlg }, 'Annulla'), h('button', { class: 'btn primary', type: 'button', onclick: async () => {
       if (!co.value.trim()) { co.focus(); return; } if (!ch.value) { ch.focus(); return; }
       closeDlg(); const nuovo = ch.value !== str(x.chi);
-      if (await save('modifiche/' + x.id, { cosa: co.value.trim(), post: po.value.trim(), tipo: tp.value, chi: ch.value, d: dd.value || today(), h: num(hh.value) || 0.25, agg: stamp() })) { toast('Salvato'); if (nuovo) await notify({ [ch.value]: [str(x.cliN) + ' · modifica del cliente: ' + co.value.trim().slice(0, 120)] }); }
+      if (pk.busy()) { toast('Aspetta un attimo: sto ancora caricando l\'immagine'); return; }
+      if (await save('modifiche/' + x.id, { cosa: co.value.trim(), post: po.value.trim(), tipo: tp.value, chi: ch.value, d: dd.value || today(), h: num(hh.value) || 0.25, img: pk.list(), agg: stamp() })) { toast('Salvato'); if (nuovo) await notify({ [ch.value]: [str(x.cliN) + ' · modifica del cliente: ' + co.value.trim().slice(0, 120)] }); }
     } }, 'Salva'))];
   openDlg('✏️ Modifica del cliente', str(x.cliN), body, foot);
 }
@@ -3757,7 +3825,7 @@ function modPanel(t) {
     h('div', { class: 'mod-ph' }, h('b', null, '✏️ Modifiche'), cur.length ? h('span', { class: 'pill mod' }, fatte + ' di ' + cur.length + ' fatte') : null,
       can && t.kind === 'brand' ? h('button', { class: 'btn primary sm', type: 'button', style: 'margin-left:auto', title: 'Arriva come attività nella bacheca di chi deve farla', onclick: () => { closeDlg(); dlgMod(t, { interna: true }); } }, '✏️ Chiedi una modifica') : null,
       can ? h('button', { class: 'btn sm', type: 'button', style: t.kind === 'brand' ? null : 'margin-left:auto', onclick: () => { closeDlg(); dlgMod(t); } }, 'Il cliente chiede modifiche') : null),
-    cur.length ? h('ul', { class: 'mod-pl' }, cur.map((x) => h('li', { class: modOpen(x) ? '' : 'ok' }, h('span', { 'aria-hidden': 'true' }, modOpen(x) ? '○' : '✓'), h('span', null, (x.post ? h('b', null, str(x.post) + ': ') : null), str(x.cosa)), av(x.chi, true)))) : h('p', { class: 'meta', style: 'margin:2px 0 0' }, t.kind === 'brand' ? 'Serve cambiare qualcosa? Chiedi una modifica: arriva come attività a chi deve farla, in una sezione che non si perde.' : 'Quando il cliente chiede di cambiare qualcosa, scrivilo qui: arriva a chi deve farlo, in una sezione che non si perde.'),
+    cur.length ? h('ul', { class: 'mod-pl' }, cur.map((x) => h('li', { class: modOpen(x) ? '' : 'ok' }, h('span', { 'aria-hidden': 'true' }, modOpen(x) ? '○' : '✓'), h('span', null, (x.post ? h('b', null, str(x.post) + ': ') : null), str(x.cosa), arr(x.img).length ? h('button', { class: 'btn sm', type: 'button', style: 'margin-left:6px', onclick: () => imgView(x.img, 0) }, '🖼 ' + arr(x.img).length) : null), av(x.chi, true)))) : h('p', { class: 'meta', style: 'margin:2px 0 0' }, t.kind === 'brand' ? 'Serve cambiare qualcosa? Chiedi una modifica: arriva come attività a chi deve farla, in una sezione che non si perde.' : 'Quando il cliente chiede di cambiare qualcosa, scrivilo qui: arriva a chi deve farlo, in una sezione che non si perde.'),
     cur.length && !cur.some(modOpen) && can ? (() => { const soloInt = cur.every((x) => x.fonte === 'interna'); return h('div', { class: 'btn-row', style: 'margin-top:6px' }, h('span', { class: 'meta' }, soloInt ? 'Tutte fatte: ricontrollale.' : 'Tutte fatte: ricontrolla e rimanda al cliente.'), h('button', { class: 'btn primary sm', type: 'button', onclick: () => modInviata(cur) }, soloInt ? '✓ Ricontrollate' : '📤 Rimandato al cliente')); })() : null,
     old.length ? h('details', { class: 'mod-old' }, h('summary', null, 'Modifiche già chiuse (' + old.length + ')'), h('ul', { class: 'mod-pl' }, old.map((x) => h('li', { class: 'ok' }, h('span', null, '✓'), h('span', null, 'Giro ' + (num(x.giro) || 1) + ' · ' + (x.post ? str(x.post) + ': ' : '') + str(x.cosa)))))) : null);
 }
