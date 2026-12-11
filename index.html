@@ -477,6 +477,15 @@ details.closed-proj summary { cursor: pointer; font-weight: 700; color: var(--mu
 .disc-in { flex: 1; min-width: 160px; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 13px; }
 .disc-ta { flex: 1; min-width: 200px; min-height: 60px; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 13px; resize: vertical; }
 .disc-rev { display: flex; gap: 8px; flex-wrap: wrap; } .disc-rev:empty { display: none; }
+.rv-area { display: grid; gap: 10px; margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.rv-ch-h { display: flex; gap: 8px; align-items: baseline; }
+.rv-ch-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.rv-chs { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+.rv-ch { text-align: left; display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--todo-bg); cursor: pointer; font: inherit; color: inherit; }
+.rv-ch b { font-size: 14px; } .rv-ch span { font-size: 12px; opacity: .8; line-height: 1.35; }
+.rv-ch:hover { border-color: var(--accent); }
+.rv-ch.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); background: var(--panel); }
+.rv-box { display: grid; gap: 8px; padding: 10px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
 .ok-btn { background: var(--ok); color: #fff; border-color: var(--ok); }
 .disc-mod { display: grid; gap: 6px; }
 .disc-thread { display: grid; gap: 8px; max-height: 260px; overflow: auto; } .disc-thread:empty { display: none; }
@@ -2243,6 +2252,7 @@ function imgPicker(list0) {
 }
 const imgDraft = (k) => (imgDrafts[k] = imgDrafts[k] || imgPicker());
 const discRapido = {};
+const revScelta = {}; const revModTxt = {};
 function discBox(t) {
   const wrap = h('div', { class: 'disc' });
   const draw = () => {
@@ -2296,16 +2306,6 @@ function discBox(t) {
       if (tag.length) { toast('Inviato: ' + tag.map((k) => (member(k) || {}).nome).join(', ') + ' lo trova nella sua bacheca.'); notifyTag(tag, x || ('🖼 ' + (imgs.length === 1 ? 'Un\'immagine' : imgs.length + ' immagini')), t); }
     };
     // revisione
-    // approvare con un complimento: arriva in evidenza a chi l'ha fatto, anche in cima alla sua bacheca
-    const bravoBox = h('div', { class: 'disc-bravo', hidden: true }, h('textarea', { class: 'disc-ta', placeholder: 'Cosa ti è piaciuto? Se vuoi, aggiungi anche un consiglio per la prossima volta.' }),
-      h('div', { class: 'btn-row' }, h('button', { class: 'btn', type: 'button', onclick: () => { bravoBox.hidden = true; } }, 'Annulla'), h('button', { class: 'btn primary', type: 'button', onclick: async () => {
-        const x = bravoBox.querySelector('textarea').value.trim(); if (!x) { bravoBox.querySelector('textarea').focus(); return; }
-        await discSave(t, { stato: 'ok', esitoBy: me.k, esitoAt: today() }, { tipo: 'bravo', t: x, ...(d.autore ? { tag: [d.autore] } : {}) });
-        if (d.autore && d.autore !== me.k) { try { await save('bacheca/' + d.autore, { messaggio: { at: new Date().toISOString(), da: me.k, id: 'bravo-' + Date.now().toString(36), letto: false, titolo: '👏 Un bel feedback da ' + me.nome, t: (str(t.cli) ? str(t.cli) + ' · ' : '') + str(t.t) + '\n\n' + x } }); } catch (e) { /* niente */ } }
-        toast('Approvato con un complimento: le arriva in evidenza');
-      } }, '👏 Approva e manda')));
-    const modBox = h('div', { class: 'disc-mod', hidden: true }, picM.attach(h('textarea', { class: 'disc-ta', id: 'disc-mod-t', placeholder: 'Cosa va modificato?' })), picM.strip,
-      h('div', { class: 'btn-row' }, picM.fin, picM.btn, h('button', { class: 'btn', type: 'button', onclick: () => { modBox.hidden = true; } }, 'Annulla'), h('button', { class: 'btn danger', type: 'button', onclick: async () => { const x = modBox.querySelector('textarea').value.trim(); const imgs = picM.list(); if (picM.busy()) { toast('Aspetta un attimo: sto ancora caricando l\'immagine'); return; } if (!x && !imgs.length) { modBox.querySelector('textarea').focus(); return; } picM.clear(); await discSave(t, { stato: 'modifica', esitoBy: me.k, esitoAt: today() }, { tipo: 'modifica', t: x, ...(imgs.length ? { img: imgs } : {}) }); toast('Segnata da modificare'); } }, 'Invia le modifiche')));
     wrap.replaceChildren(
       String(t.key).indexOf('mio-') === 0 ? null : h('div', { class: 'disc-prog' }, h('span', { class: 'fld', style: 'margin:0' }, 'A che punto sei'), progDots(t, { big: true }),
         !ro() && meMember() ? h('span', { style: 'margin-left:auto; display:inline-flex; align-items:center; gap:6px' }, h('span', { class: 'meta' }, urgKey(t.key) || (t.r && t.r.urg) ? 'Urgente' : 'Urgente?'), urgBtn({ key: t.key, task: t, kind: t.kind, cli: t.cli, t: t.t, urg0: false })) : null),
@@ -2314,18 +2314,61 @@ function discBox(t) {
       links.length ? h('ul', { class: 'disc-links' }, links.map((l, i) => h('li', null, h('a', { href: l.u, target: '_blank', rel: 'noopener' }, (l.file ? '📎 ' : '↗ ') + (str(l.n) || l.u.replace(/^https?:\/\//, '').slice(0, 60))), h('span', { class: 'meta' }, (member(l.by) || {}).nome || ''),
         can && (l.by === me.k || planner()) ? h('button', { class: 'x', type: 'button', 'aria-label': 'Togli link', onclick: () => discSave(t, { link: links.filter((_, j) => j !== i) }) }, '×') : null))) : h('p', { class: 'meta', style: 'margin:4px 0' }, 'Nessun link ancora: aggiungi qui il materiale da far vedere (proposta di argomenti, bozza, grafica…).'),
       can ? h('div', { class: 'disc-row' }, lu, ln, h('button', { class: 'btn', type: 'button', onclick: addLink }, 'Aggiungi link'), fileIn, h('button', { class: 'btn', type: 'button', title: 'Immagini, PDF, video o testi fino a 20 MB', onclick: () => fileIn.click() }, '📎 Carica file')) : null,
-      h('div', { class: 'disc-rev' },
-        can && !canRev && st !== 'revisione' ? h('button', { class: 'btn' + (st === 'modifica' ? ' primary' : ''), type: 'button', onclick: async () => { await discSave(t, { stato: 'revisione', autore: str(d.autore) || me.k }, { tipo: 'richiesta', t: st === 'modifica' ? 'Ho sistemato: di nuovo da rivedere' : 'Ha chiesto la revisione' }); toast('Inviata a ' + revName() + ' per la revisione'); } }, st === 'modifica' ? 'Ho sistemato: rimanda in revisione' : 'Chiedi la revisione') : null,
-        canRev ? h('button', { class: 'btn ok-btn', type: 'button', onclick: async () => { await discSave(t, { stato: 'ok', esitoBy: me.k, esitoAt: today() }, { tipo: 'ok', t: 'OK, approvato' }); const it = await revAggancia(t, me.k); await okNext(t); if (it) { toast('Approvato: anche la tua ' + it.t + ' è segnata come fatta'); dlgTempo(me.k, it); } else toast('Approvato'); } }, 'OK') : null,
-        canRev && t.kind !== 'brand' ? h('button', { class: 'btn', type: 'button', onclick: () => { modBox.hidden = false; modBox.querySelector('textarea').focus(); } }, 'Da modificare') : null,
-        canRev && st !== 'ok' && str(d.autore) && (!me || d.autore !== me.k) ? h('button', { class: 'btn', type: 'button', title: 'Approva e manda un feedback positivo, in evidenza', onclick: () => { bravoBox.hidden = false; bravoBox.querySelector('textarea').focus(); } }, '👏 OK, con un complimento') : null,
-        canRev && st !== 'modifica' && str(d.autore) && (!me || d.autore !== me.k) ? h('button', { class: 'btn', type: 'button', title: 'Torna a chi l\'ha fatto, nella sezione "Da sistemare". Le indicazioni restano nei commenti qui sotto. Quando lo rimanda in revisione, ti ritorna tra le cose da rivedere.', onclick: async () => { await discSave(t, { stato: 'modifica', esitoBy: me.k, esitoAt: today() }, { tipo: 'modifica', t: 'Rimandato per le modifiche: le indicazioni sono nei commenti.' }); toast('Rimandato a ' + ((member(d.autore) || {}).nome || 'chi l\'ha fatto') + ': ti torna quando ha sistemato'); } }, '↩ Rimanda a ' + ((member(d.autore) || {}).nome || 'chi l\'ha fatto') + ' per le modifiche') : null,
-        can && t.kind === 'brand' ? h('button', { class: 'btn', type: 'button', title: 'Arriva come attività nella bacheca di chi deve farla', onclick: () => { closeDlg(); dlgMod(t, { interna: true }); } }, '✏️ Chiedi una modifica') : null,
-        can && t.kind !== 'brand' ? h('button', { class: 'btn', type: 'button', title: 'Testo originale, osservazioni e nuova versione in una schermata ampia', onclick: () => rvEdit(t) }, '📝 Scrivi una revisione') : null,
-        can && t.kind !== 'brand' ? h('button', { class: 'btn', type: 'button', title: 'Giudizio generale, controllo veloce e note post per post, tutto insieme', onclick: () => rvFull(t) }, '📋 Revisione completa') : null,
-        st === 'revisione' && can && (canRev || d.autore === me.k) ? h('button', { class: 'btn ghost', type: 'button', title: 'Mandata per sbaglio? Annulla l\'invio', onclick: () => dlgUndoRev(t.key, d) }, '↩ Annulla invio') : null),
-      modBox,
-      bravoBox,
+      // ---- Revisione: tre scelte chiare. Il primo clic apre solo il riquadro, non manda niente ----
+      (() => {
+        const altro = str(d.autore) && (!me || d.autore !== me.k);
+        const autN = altro ? ((member(d.autore) || {}).nome || 'chi l\'ha fatto') : '';
+        const aChi = altro ? autN : 'chi l\'ha fatto';
+        const rows = [];
+        if (can && !canRev && st !== 'revisione') rows.push(h('div', { class: 'rv-ch-row' }, h('button', { class: 'btn' + (st === 'modifica' ? ' primary' : ''), type: 'button', onclick: async () => { await discSave(t, { stato: 'revisione', autore: str(d.autore) || me.k }, { tipo: 'richiesta', t: st === 'modifica' ? 'Ho sistemato: di nuovo da rivedere' : 'Ha chiesto la revisione' }); toast('Inviata a ' + revName() + ' per la revisione'); } }, st === 'modifica' ? '✔ Ho sistemato: rimanda in revisione' : '📨 Chiedi la revisione'),
+          h('span', { class: 'meta' }, st === 'modifica' ? 'Torna a ' + revName() + ' tra le cose da rivedere.' : 'Arriva a ' + revName() + ' tra le revisioni da fare.')));
+        if (canRev) {
+          const sel = revScelta[t.key] || '';
+          const pick = (k) => { revScelta[t.key] = sel === k ? '' : k; draw(); };
+          const choice = (k, ico, tit, sub) => h('button', { type: 'button', class: 'rv-ch' + (sel === k ? ' on' : ''), 'aria-expanded': String(sel === k), onclick: () => pick(k) }, h('b', null, ico + ' ' + tit), h('span', null, sub));
+          rows.push(h('div', { class: 'rv-ch-h' }, h('span', { class: 'fld', style: 'margin:0' }, altro ? 'La tua revisione del lavoro di ' + autN : 'La tua revisione'), st === 'ok' ? h('span', { class: 'meta' }, 'già approvato') : null));
+          rows.push(h('div', { class: 'rv-chs' },
+            choice('ok', '✅', 'Va bene così', 'Approvi il lavoro' + (altro ? ': ' + autN + ' vede l\'OK.' : '.') + ' Puoi aggiungere un complimento.'),
+            choice('mod', '✏️', 'Servono modifiche', 'Scrivi cosa cambiare, anche con degli screen. Arriva a ' + aChi + ' nella sua bacheca.'),
+            t.kind !== 'brand' ? choice('det', '📝', 'Revisione dettagliata', 'Per i testi: originale, osservazioni e nuova versione, post per post.') : null));
+          if (sel === 'ok') {
+            const cta = h('textarea', { class: 'disc-ta', rows: '2', placeholder: altro ? 'Facoltativo: un complimento o un consiglio per ' + autN + '. Se lo scrivi, le arriva in evidenza in cima alla bacheca.' : 'Facoltativo: una nota.' });
+            rows.push(h('div', { class: 'rv-box' }, cta, h('div', { class: 'btn-row' }, h('button', { class: 'btn', type: 'button', onclick: () => pick('ok') }, 'Annulla'), h('button', { class: 'btn ok-btn', type: 'button', onclick: async () => {
+              const x = cta.value.trim(); delete revScelta[t.key];
+              if (x) {
+                await discSave(t, { stato: 'ok', esitoBy: me.k, esitoAt: today() }, { tipo: 'bravo', t: x, ...(altro ? { tag: [d.autore] } : {}) });
+                if (altro) { try { await save('bacheca/' + d.autore, { messaggio: { at: new Date().toISOString(), da: me.k, id: 'bravo-' + Date.now().toString(36), letto: false, titolo: '👏 Un bel feedback da ' + me.nome, t: (str(t.cli) ? str(t.cli) + ' · ' : '') + str(t.t) + '\n\n' + x } }); } catch (e) { /* niente */ } }
+              } else await discSave(t, { stato: 'ok', esitoBy: me.k, esitoAt: today() }, { tipo: 'ok', t: 'OK, approvato' });
+              const it = await revAggancia(t, me.k); await okNext(t);
+              if (it) { toast('Approvato: anche la tua ' + it.t + ' è segnata come fatta'); dlgTempo(me.k, it); } else toast(x && altro ? 'Approvato: il complimento arriva in evidenza a ' + autN : 'Approvato');
+            } }, '✅ Approva'))));
+          }
+          if (sel === 'mod') {
+            const mta = picM.attach(h('textarea', { class: 'disc-ta', rows: '5', placeholder: 'Scrivi le modifiche, una per riga (es. "Post 3: titolo più grande"). Puoi incollare uno screen con Ctrl+V.' }));
+            if (revModTxt[t.key]) mta.value = revModTxt[t.key];
+            mta.addEventListener('input', () => { revModTxt[t.key] = mta.value; });
+            rows.push(h('div', { class: 'rv-box' }, mta, picM.strip,
+              h('p', { class: 'meta', style: 'margin:0' }, altro ? 'Arriva a ' + autN + ': la trova nella sua bacheca, in "Da sistemare", con queste indicazioni e gli screen. Quando ha sistemato, il lavoro ti torna tra le revisioni da fare.' : 'Le indicazioni restano qui nei commenti e il lavoro passa a "Da modificare".'),
+              h('div', { class: 'btn-row' }, picM.fin, picM.btn, h('span', { style: 'flex:1' }), h('button', { class: 'btn', type: 'button', onclick: () => pick('mod') }, 'Annulla'), h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+                const x = mta.value.trim(); const imgs = picM.list();
+                if (picM.busy()) { toast('Aspetta un attimo: sto ancora caricando l\'immagine'); return; }
+                if (!x && !imgs.length) { mta.focus(); toast('Scrivi le modifiche (o incolla uno screen) prima di mandarle'); return; }
+                picM.clear(); delete revModTxt[t.key]; delete revScelta[t.key];
+                await discSave(t, { stato: 'modifica', esitoBy: me.k, esitoAt: today() }, { tipo: 'modifica', t: x, ...(imgs.length ? { img: imgs } : {}), ...(altro ? { tag: [d.autore] } : {}) });
+                if (altro) { notifyTag([d.autore], 'Modifiche da fare: ' + (x || 'vedi le immagini'), t); toast('Mandato a ' + autN + ': lo trova in "Da sistemare". Quando ha sistemato ti torna da rivedere.'); } else toast('Segnato da modificare');
+              } }, altro ? '✏️ Manda le modifiche a ' + autN : '✏️ Segna da modificare'))));
+          }
+          if (sel === 'det') rows.push(h('div', { class: 'rv-box' }, h('div', { class: 'btn-row', style: 'justify-content:flex-start' },
+            h('button', { class: 'btn', type: 'button', onclick: () => rvEdit(t) }, '📝 Scrivi una revisione'), h('span', { class: 'meta' }, 'una parte alla volta, in una schermata ampia')),
+            h('div', { class: 'btn-row', style: 'justify-content:flex-start' }, h('button', { class: 'btn', type: 'button', onclick: () => rvFull(t) }, '📋 Revisione completa'), h('span', { class: 'meta' }, 'giudizio generale, controllo veloce e note post per post'))));
+        }
+        const extra = [
+          can && t.kind === 'brand' ? h('button', { class: 'btn sm', type: 'button', title: 'Crea un\'attività separata nella bacheca di chi deve farla, nella sezione "Modifiche da fare"', onclick: () => { closeDlg(); dlgMod(t, { interna: true }); } }, '➕ Modifica come attività separata') : null,
+          st === 'revisione' && can && (canRev || d.autore === me.k) ? h('button', { class: 'btn ghost sm', type: 'button', title: 'Mandata per sbaglio? Annulla l\'invio', onclick: () => dlgUndoRev(t.key, d) }, '↩ Annulla l\'invio in revisione') : null,
+          can && canRev && (st === 'modifica' || st === 'ok') ? h('button', { class: 'btn ghost sm', type: 'button', title: 'Cliccato per sbaglio? Il lavoro torna tra le cose da rivedere', onclick: async () => { await discSave(t, { stato: 'revisione', esitoAt: '', esitoBy: '' }, { tipo: 'richiesta', t: 'Esito annullato: di nuovo da rivedere' }); toast('Annullato: è di nuovo da rivedere'); } }, '↩ Annulla l\'esito') : null].filter(Boolean);
+        if (extra.length) rows.push(h('div', { class: 'disc-rev' }, ...extra));
+        return rows.length ? h('div', { class: 'rv-area' }, ...rows) : null;
+      })(),
       modPanel(t),
       h('div', { class: 'disc-thread' }, msgs.length ? msgs.map((m) => h('div', { class: 'disc-msg ' + str(m.tipo) + (me && arr(m.tag).includes(me.k) ? ' per-me' : '') }, av(m.by, true), h('div', null, h('div', { class: 'meta' }, ((member(m.by) || {}).nome || 'Qualcuno') + ' · ' + fmtWhen(m.at) + (m.tipo === 'ok' ? ' · approvato' : m.tipo === 'modifica' ? ' · da modificare' : '') + (m.modAt ? ' · modificato' : ''), me && !ro() && m.by === me.k && ['commento', 'modifica', 'bravo'].includes(str(m.tipo)) ? h('button', { class: 'msg-edit', type: 'button', title: 'Modifica il tuo messaggio', onclick: () => msgEdit(t, m) }, '✎ Modifica') : null), arr(m.tag).length ? h('div', { class: 'disc-tagged' }, arr(m.tag).map((k) => h('span', { class: 'tag-pill' }, '@' + ((member(k) || {}).nome || k)))) : null, m.tipo === 'revisione' && m.rv ? rvCard(t, m) : discTxt(m), imgsShow(m.img)))) : null),
       can ? h('div', { class: 'disc-row' }, ta, h('div', { style: 'display:flex; flex-direction:column; gap:6px' }, h('button', { class: 'btn primary', type: 'button', onclick: send }, 'Invia'), pic.fin, pic.btn)) : null,
