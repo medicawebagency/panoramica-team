@@ -79,6 +79,7 @@ main { max-width: 1320px; margin: 0 auto; padding: 16px 20px 48px; display: flex
 .note-bar { background: var(--soft); border-radius: 10px; padding: 10px 14px; font-size: 13px; color: var(--ink); }
 /* Annunci per tutto il team (es. revisioni inviate dai clienti dall'anteprima web) */
 .avv-wrap { display: flex; flex-direction: column; gap: 10px; margin: 0 0 18px; }
+#fb-mod { display: flex; flex-direction: column; gap: 10px; } .fb-intro { margin-bottom: 14px; } .fb-empty { padding: 8px 2px; }
 .avv-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .avv-h h2 { margin: 0; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-ink); font-weight: 700; }
 .avv { background: var(--panel); border-radius: var(--r); box-shadow: var(--shadow); padding: 14px 16px 14px 20px; position: relative; overflow: hidden; }
@@ -476,6 +477,7 @@ details.closed-proj summary { cursor: pointer; font-weight: 700; color: var(--mu
 .img-view .iv-c { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); color: #fff; font-size: 13px; }
 .disc-in { flex: 1; min-width: 160px; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 13px; }
 .disc-ta { flex: 1; min-width: 200px; min-height: 60px; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 13px; resize: vertical; }
+.rv-split { display: grid; gap: 12px; } .rv-blk .bk-lav-h h3 { font-size: 15px; }
 .disc-rev { display: flex; gap: 8px; flex-wrap: wrap; } .disc-rev:empty { display: none; }
 .rv-area { display: grid; gap: 10px; margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
 .rv-ch-h { display: flex; gap: 8px; align-items: baseline; }
@@ -963,6 +965,7 @@ details.closed-proj summary { cursor: pointer; font-weight: 700; color: var(--mu
       <button class="tab" role="tab" id="tab-bacheca" aria-controls="bacheca" aria-selected="false" type="button">La mia bacheca<span class="n" id="tab-bacheca-n"></span></button>
       <button class="tab" role="tab" id="tab-social" aria-controls="social" aria-selected="false" type="button">Calendari social<span class="n" id="tab-social-n"></span></button>
       <button class="tab" role="tab" id="tab-branding" aria-controls="branding" aria-selected="false" type="button">Progetti di branding<span class="n" id="tab-branding-n"></span></button>
+      <button class="tab" role="tab" id="tab-feedback" aria-controls="feedback" aria-selected="false" type="button">Feedback clienti<span class="n" id="tab-feedback-n"></span></button>
       <button class="tab" role="tab" id="tab-shooting" aria-controls="shooting" aria-selected="false" type="button">Shooting<span class="n" id="tab-shooting-n"></span></button>
       <button class="tab" role="tab" id="tab-crm" aria-controls="crm" aria-selected="false" type="button">Progetti CRM<span class="n" id="tab-crm-n"></span></button>
       <button class="tab" role="tab" id="tab-piano" aria-controls="piano" aria-selected="false" type="button">Pianificazione</button>
@@ -976,7 +979,6 @@ details.closed-proj summary { cursor: pointer; font-weight: 700; color: var(--mu
 
 <main>
   <div class="note-bar" id="status-note" hidden></div>
-  <div class="avv-wrap" id="annunci" hidden></div>
 
   <section id="social" role="tabpanel" aria-labelledby="tab-social">
     <div id="s-docs"></div>
@@ -1053,6 +1055,12 @@ details.closed-proj summary { cursor: pointer; font-weight: 700; color: var(--mu
   </section>
   <section id="shooting" role="tabpanel" aria-labelledby="tab-shooting" hidden>
     <div id="sh-body"></div>
+  </section>
+  <section id="feedback" role="tabpanel" aria-labelledby="tab-feedback" hidden>
+    <div class="card fb-intro"><div class="card-h"><div><h2>Feedback clienti</h2><p>Qui arriva tutto quello che ci dicono i clienti sui nostri lavori: le revisioni che mandano dall'anteprima e le modifiche che chiedono. Le revisioni che facciamo tra di noi restano nella bacheca di chi le deve fare.</p></div></div></div>
+    <div class="avv-wrap" id="annunci"></div>
+    <div id="fb-mod"></div>
+    <p class="meta fb-empty" id="fb-empty" hidden>Nessun feedback dei clienti da gestire in questo momento.</p>
   </section>
   <section id="news" role="tabpanel" aria-labelledby="tab-news" hidden>
     <div class="card" id="nw-prop-card">
@@ -4954,6 +4962,19 @@ function renderBacheca() {
       const det = h('details', { class: 'rvq-more', open: !!S.bkOpen['bk-s-rvq-more'] }, h('summary', { style: 'cursor:pointer;font-size:13px;font-weight:700;color:var(--muted);padding:6px 2px' }, 'Mostra le altre ' + rest.length + ' ▾'), h('ul', { class: 'bk-rows' }, rest));
       det.addEventListener('toggle', () => { S.bkOpen['bk-s-rvq-more'] = det.open; });
       return [h('ul', { class: 'bk-rows' }, rows.slice(0, 2)), det]; })()) : null;
+  // Per Camilla: le revisioni del team divise in tre blocchi (testi, grafica, branding e altro)
+  const rvTipo = (d) => { const p = String(d.key || '').split(':'); const fk = p[0] === 's' ? p[2] : p[0] === 'a' ? p[3] : '';
+    if (['argomenti', 'testi', 'revisione'].includes(fk)) return 'testi'; if (['grafica', 'controllo'].includes(fk)) return 'grafica';
+    if (p[0] === 'r') { const r = S.req.find((z) => z.id === p.slice(1).join(':')) || {}; if (['grafica', 'sponsorizzata', 'video', 'stories'].includes(r.tipo)) return 'grafica'; if (r.tipo === 'testo') return 'testi'; const tt = str(r.t || d.t).toLowerCase(); if (/grafic|carosell|palette|foto|video|reel|stories|logo|banner|locandin/.test(tt)) return 'grafica'; if (/test|caption|copy|calendario|trascri|articol|post/.test(tt)) return 'testi'; }
+    return 'altro'; };
+  const rvSplit = m.admin && daRiv.length ? (() => {
+    const due = new Map(rvQ.L.map((x, i) => [x.d, { x, i }]));
+    const G = [['testi', '✍️ Revisioni dei testi', 'calendari, caption, copy'], ['grafica', '🎨 Revisioni della grafica', 'grafiche, caroselli, video'], ['altro', '🧩 Branding e altro', 'branding e tutto il resto dove serve il tuo feedback']];
+    const blk = ([k, tit, sub]) => { const xs = daRiv.filter((d) => rvTipo(d) === k).sort((a, b) => { const da = due.get(a), db2 = due.get(b); return (da ? da.i : 999) - (db2 ? db2.i : 999); });
+      return h('section', { class: 'bk-lav bk-rvq rv-blk', id: 'bk-s-rv-' + k }, h('div', { class: 'bk-lav-h' }, h('h3', null, tit + (xs.length ? ' · ' + xs.length : '')), h('span', { class: 'meta' }, xs.length ? sub : 'niente da rivedere qui')),
+        xs.length ? h('ul', { class: 'bk-rows' }, xs.map((d) => { const li = revRow(d, 'rev'); const q = due.get(d); const mt = q && li.querySelector && li.querySelector('.bk-meta'); if (mt) mt.prepend(h('span', { class: 'pill ' + (q.i < rvQ.n ? 'day' : 'mut') }, (q.i < rvQ.n ? '📌 Oggi · ' : '') + (q.x.due <= rvTd ? 'serve entro oggi' : 'serve entro ' + fmtDay(q.x.due)))); return li; })) : null); };
+    return h('div', { class: 'rv-split' }, ...G.map(blk));
+  })() : null;
   // Vista a settimana (per tutte): messaggi in alto, poi le giornate da lunedì a venerdì. Per Camilla: messaggi dal team e una sezione a parte per le revisioni
   // le colleghe vedono prima la giornata di oggi e sotto la settimana; Camilla sceglie con i pulsanti
   let wkShown = false, wkEl = null;
@@ -5060,7 +5081,7 @@ function renderBacheca() {
     const nuovoCard = (it) => { const c = wCard(it, false, str(it.giorno) || td); const g = str(it.giorno); const c2 = c.querySelector && c.querySelector('.wk-c2'); if (c2) { if (g) c2.prepend(h('span', { class: 'wk-ore' }, '📅 ' + cap1(fmtDay(g)))); if (!ro()) { const cbx = c.querySelector('input[type="checkbox"]'); if (cbx) c2.append(h('button', { class: 'wk-btn wk-fatto', type: 'button', title: 'Segnalo come fatto: finisce tra le cose fatte di oggi', onclick: async (e) => { e.currentTarget.disabled = true; if (!cbx.checked) cbx.click(); await segnaVisti([it.key]); } }, '✔ Fatto')); c2.append(h('button', { class: 'wk-btn wk-visto', type: 'button', title: 'Toglilo dai messaggi: resta nel calendario', onclick: () => segnaVisti([it.key]) }, '✓ Visto')); } } return c; };
     const capo = !!m.admin;
     const tagFast = tagRapidi.length ? inBox('bk-s-fast', 'review fast', '⚡ Rispondi presto', 'qualcuno aspetta un tuo riscontro rapido', tagRapidi.map(tagRow1)) : null;
-    const rvCapo = capo ? (rvQSec || (daRiv.length ? h('section', { class: 'bk-lav bk-rvq', id: 'bk-s-rvq' }, h('div', { class: 'bk-lav-h' }, h('h3', null, '🔍 Revisioni da fare'), h('span', { class: 'meta' }, daRiv.length + ' in attesa del tuo OK')), h('ul', { class: 'bk-rows' }, daRiv.map((d) => revRow(d, 'rev')))) : null)) : null;
+    const rvCapo = capo ? (rvSplit || rvQSec || (daRiv.length ? h('section', { class: 'bk-lav bk-rvq', id: 'bk-s-rvq' }, h('div', { class: 'bk-lav-h' }, h('h3', null, '🔍 Revisioni da fare'), h('span', { class: 'meta' }, daRiv.length + ' in attesa del tuo OK')), h('ul', { class: 'bk-rows' }, daRiv.map((d) => revRow(d, 'rev')))) : null)) : null;
     const msgBox = capo ? h('section', { class: 'bk-lav wk-msg', id: 'bk-s-msgc' },
       h('div', { class: 'bk-lav-h' }, h('h3', null, '💬 Messaggi dal team'), h('span', { class: 'meta' }, 'tag e commenti delle colleghe')),
       msgEl, tagFast, tagSec,
@@ -5090,7 +5111,7 @@ function renderBacheca() {
     } else if (capo) wkShown = true; else wkEl = $('bk-body').querySelector('.wk-sec');
   }
   if (!wkShown) {
-  $('bk-body').replaceChildren(...[shBanner(), m.admin ? vistaSw() : null, tbar, prog, vant, tools, urgSec, rvQSec, bkModSec(m, 'mie'), lavSec,
+  $('bk-body').replaceChildren(...[shBanner(), m.admin ? vistaSw() : null, tbar, prog, vant, tools, urgSec, (m.admin && rvSplit) || rvQSec, bkModSec(m, 'mie'), lavSec,
     bkMessaggio(m),
         weekend && buffer && B.late.length ? section('bk-s-buffer', 'Buffer del weekend', 'cose rimaste aperte in settimana: recuperale se puoi, il resto torna lunedì', B.late, { ordKey: 'buffer-' + td, why: true }, 'buffer') : null,
     weekend && buffer && B.late.length && !B.oggi.length ? null : section('bk-s-oggi', 'Oggi', cap1(longDay(td)) + (venerdi ? ' · quello che non chiudi oggi passa nel buffer del weekend' : '') + (!weekend && B.late.length ? ' · ' + B.late.length + (B.late.length === 1 ? ' slittata dai giorni scorsi' : ' slittate dai giorni scorsi') : ''), oggiList, { ordKey: td, imp: impOn(m.k, td), empty: isWork(td) ? (fattiN ? 'Tutto fatto per oggi! Qui sotto trovi le attività bonus, se ti va di portarti avanti.' : 'Niente pianificato per oggi: qui sotto trovi le attività bonus.') : 'Oggi è libero. Goditelo!' }, 'today'),
@@ -5632,12 +5653,37 @@ function anSetVoce(a, vid, patch) {
   const voci = anVoci(a).map((v) => (v.id === vid ? { ...v, ...patch } : v));
   return save('annunci/' + a.id, { voci });
 }
+// Feedback clienti: le modifiche chieste dai clienti (dal pulsante "Il cliente chiede modifiche"), raggruppate per cliente
+function fbRender(nAnn) {
+  const el = $('fb-mod'); if (!el) return;
+  const L = arr(S.mod).filter((x) => x && x.fonte !== 'interna' && !x.inviataAt);
+  const aperte = L.filter(modOpen).length;
+  const n = (nAnn || 0) + aperte; const tn = $('tab-feedback-n'); if (tn) tn.textContent = n || '';
+  const em = $('fb-empty'); if (em) em.hidden = !!(nAnn || L.length);
+  if (!L.length) { el.replaceChildren(); return; }
+  const byCli = {}; L.forEach((x) => { const k = str(x.cliN) || 'Senza cliente'; (byCli[k] = byCli[k] || []).push(x); });
+  const MTn = (k) => (typeof MT === 'object' && MT[k]) ? MT[k] : '';
+  el.replaceChildren(h('div', { class: 'avv-h' }, h('h2', null, 'Modifiche chieste dai clienti · ' + aperte + ' da fare')),
+    ...Object.keys(byCli).sort((a, b) => a.localeCompare(b)).map((cli) => {
+      const xs = byCli[cli].sort((a, b) => str(a.d).localeCompare(str(b.d)));
+      const fatte = xs.filter((x) => !modOpen(x)).length;
+      return h('article', { class: 'avv fb-cli' },
+        h('div', { class: 'avv-top' }, h('div', { class: 'avv-hd', style: 'cursor:default' }, h('span', { class: 'avv-k' }, 'Modifiche del cliente'), h('span', { class: 'avv-t' }, cli), h('span', { class: 'avv-m' }, fatte + ' di ' + xs.length + ' fatte'))),
+        h('ul', { class: 'avv-vl' }, xs.map((x) => h('li', { class: 'avv-v' + (modOpen(x) ? '' : ' is-done') },
+          h('input', { type: 'checkbox', class: 'avv-ck', checked: !modOpen(x), disabled: ro(), 'aria-label': 'Segna come fatta: ' + str(x.cosa), onchange: (e) => modFatta(x, e.target.checked) }),
+          MTn(x.tipo) ? h('span', { class: 'avv-tag avv-tag--' + (['testo', 'grafica', 'foto', 'video'].includes(x.tipo) ? x.tipo : 'altro') }, MTn(x.tipo)) : null,
+          h('div', { class: 'avv-vb' }, h('p', { class: 'avv-vp' }, [str(x.lav), str(x.post)].filter(Boolean).join(' · ')), h('p', { class: 'avv-vc' }, str(x.cosa)), imgsShow(x.img)),
+          h('div', { class: 'avv-vr' }, x.chi ? h('span', { class: 'avv-who' }, av(x.chi, true), ' ', anName(x.chi)) : null, x.d ? h('span', { class: 'meta' }, fmtDay(x.d)) : null,
+            h('button', { class: 'avv-link', type: 'button', onclick: () => dlgModEdit(x) }, 'Apri'))))));
+    }));
+}
 function renderAnnunci() {
   const box = $('annunci'); if (!box) return;
   const all = arr(S.ann).slice().sort((a, b) => str(b.at).localeCompare(str(a.at)));
   const aperti = all.filter((a) => a.stato !== 'chiuso');
   const chiusi = all.filter((a) => a.stato === 'chiuso').slice(0, 8);
   box.hidden = !aperti.length && !chiusi.length;
+  fbRender(aperti.length);
   if (box.hidden) { box.replaceChildren(); return; }
   const voceRow = (a, v) => {
     const k = a.id + '/' + v.id;
@@ -5795,11 +5841,12 @@ async function autoGrafica() {
   } finally { agRunning = false; }
 }
 function setTab(t) {
-  S.tab = ['bacheca', 'social', 'branding', 'shooting', 'crm', 'piano', 'smart', 'news'].includes(t) ? t : 'home';
+  S.tab = ['bacheca', 'social', 'branding', 'feedback', 'shooting', 'crm', 'piano', 'smart', 'news'].includes(t) ? t : 'home';
   $('home').hidden = S.tab !== 'home'; $('tab-home').setAttribute('aria-selected', String(S.tab === 'home'));
   if (S.tab === 'home') renderHome();
   try { window.scrollTo(0, 0); } catch (e) { /* niente */ }
   $('crm').hidden = S.tab !== 'crm'; $('tab-crm').setAttribute('aria-selected', String(S.tab === 'crm'));
+  $('feedback').hidden = S.tab !== 'feedback'; $('tab-feedback').setAttribute('aria-selected', String(S.tab === 'feedback'));
   $('shooting').hidden = S.tab !== 'shooting'; $('tab-shooting').setAttribute('aria-selected', String(S.tab === 'shooting'));
   $('social').hidden = S.tab !== 'social'; $('branding').hidden = S.tab !== 'branding'; $('bacheca').hidden = S.tab !== 'bacheca'; $('piano').hidden = S.tab !== 'piano'; $('news').hidden = S.tab !== 'news'; $('smart').hidden = S.tab !== 'smart';
   $('tab-smart').setAttribute('aria-selected', String(S.tab === 'smart'));
@@ -5817,6 +5864,7 @@ $('tab-bacheca').addEventListener('click', () => setTab('bacheca'));
 $('tab-piano').addEventListener('click', () => setTab('piano'));
 $('tab-shooting').addEventListener('click', () => setTab('shooting'));
 $('tab-crm').addEventListener('click', () => setTab('crm'));
+$('tab-feedback').addEventListener('click', () => setTab('feedback'));
 $('tab-news').addEventListener('click', () => setTab('news'));
 $('tab-smart').addEventListener('click', () => setTab('smart'));
 window.addEventListener('hashchange', () => setTab(location.hash.slice(1)));
