@@ -3710,6 +3710,8 @@ function bkItems(k) {
   const byDue = (x, y) => (x.due || '9999').localeCompare(y.due || '9999') || x.ctx.localeCompare(y.ctx);
   return { now: now.sort(byDue), next: next.sort((x, y) => x.a.f - y.a.f || x.ctx.localeCompare(y.ctx)) };
 }
+// lavoro già mandato in revisione a una collega (es. la grafica di Ludovica a Lisa): non resta tra le cose da fare di chi l'ha fatto
+const inRevDa = (key, k) => { const d = S.disc[discId(key)]; return !!(d && d.autore === k && d.revisore && d.revisore !== k && (d.stato === 'revisione' || d.stato === 'ok')); };
 function bkTasks(k) {
   const out = [], prossime = [];
   const sc = (S.cfg && S.cfg.scadenze) || {};
@@ -3718,7 +3720,7 @@ function bkTasks(k) {
     if (c.pausa) return; const x = cellOf(c, f.k); const sp = suppOf(c, f.k);
     if (x.s !== 'done' && sp && sp.per.includes(k) && !x.chi.includes(k)) { const task = taskS(c, f); out.push({ key: task.key, kind: 'social', cli: str(c.cliente), cat: catOf(c), t: f.n, ctx: 'Calendario', st: x.s, task, supp: sp.k, others: [], open: () => { setTab('social'); dlgCell(c, f); }, done: async () => {} }); return; }
     if (x.s === 'done' || !x.chi.includes(k)) return;
-    const task = taskS(c, f);
+    const task = taskS(c, f); if (inRevDa(task.key, k)) return;
     out.push({ key: task.key, kind: 'social', cli: str(c.cliente), cat: catOf(c), t: f.n, ctx: 'Calendario' + (mese ? ' di ' + mese : ''), st: x.s, due: str(sc[f.k]), urg: false, task, others: x.chi.filter((z) => z !== k),
       open: () => { setTab('social'); dlgCell(c, f); },
       done: async () => { if (await save('social/' + c.id, { fasi: { [f.k]: { s: 'done' } }, agg: stamp() })) toast('Fatto: ' + str(c.cliente) + ' · ' + f.n); } });
@@ -3736,7 +3738,7 @@ function bkTasks(k) {
     });
   });
   antTasks().forEach((task) => {
-    if (task.done || !task.chi.includes(k)) return;
+    if (task.done || !task.chi.includes(k) || inRevDa(task.key, k)) return;
     const x = antCell(task.c, task.mk, task.f.k);
     out.push({ key: task.key, kind: 'ant', cli: str(task.c.cliente), cat: catOf(task.c), t: task.f.n, ctx: 'In anticipo · calendario di ' + mkName(task.mk), st: x.s === 'doing' ? 'doing' : 'todo', urg: false, task, others: task.chi.filter((z) => z !== k),
       open: () => { setTab('social'); dlgAnt(task.c, task.mk, task.f); },
@@ -4969,6 +4971,11 @@ function renderBacheca() {
   const rvQ0 = rvPlan(m); const rvQ = m.admin ? rvQ0 : { ...rvQ0, L: rvQ0.L.filter((x) => !(x.d && x.d.revisore === m.k)) }; const rvTd = today();
   // per chi rivede il lavoro di una collega (Lisa con la grafica di Ludovica): una sezione a parte
   const rvMie = m.admin ? [] : daRiv.filter((d) => d.revisore === m.k);
+  const mandate = Object.values(S.disc || {}).filter((d) => d && d.key && d.autore === m.k && d.revisore && d.revisore !== m.k && d.stato === 'revisione').sort((a, b) => str(b.fattoAt).localeCompare(str(a.fattoAt)));
+  const mandSec = mandate.length ? (() => { const det = h('details', { class: 'bk-lav rv-sent', id: 'bk-s-sent', open: !!S.bkOpen['bk-s-sent'] },
+    h('summary', { class: 'bk-lav-h', style: 'cursor:pointer' }, h('h3', null, '📤 Mandate in revisione · ' + mandate.length), h('span', { class: 'meta' }, 'fatte da te, le sta rivedendo ' + [...new Set(mandate.map((d) => (member(d.revisore) || {}).nome).filter(Boolean))].join(', ') + '. Se servono modifiche le ritrovi in "Da sistemare"')),
+    h('ul', { class: 'bk-lav-l' }, mandate.map((d) => h('li', null, h('button', { class: 'bk-lav-t', type: 'button', onclick: () => dlgDisc(d.key, d) }, h('b', null, str(d.cli)), ' · ' + str(d.t)), h('span', { class: 'meta' }, '✔ fatta' + (d.fattoAt ? ' il ' + fmtDay(d.fattoAt) : '') + ' · da rivedere per ' + ((member(d.revisore) || {}).nome || ''))))));
+    det.addEventListener('toggle', () => { S.bkOpen['bk-s-sent'] = det.open; }); return det; })() : null;
   const rvGrSec = rvMie.length ? h('section', { class: 'bk-lav bk-rvq', id: 'bk-s-rvgr' },
     h('div', { class: 'bk-lav-h' }, h('h3', null, '🎨 Grafiche da rivedere · ' + rvMie.length), h('span', { class: 'meta' }, 'il lavoro di ' + [...new Set(rvMie.map((d) => (member(d.autore) || {}).nome).filter(Boolean))].join(', ') + ' che passa da te: approva o rimanda con le modifiche')),
     h('ul', { class: 'bk-rows' }, rvMie.map((d) => revRow(d, 'rev')))) : null;
@@ -5124,12 +5131,12 @@ function renderBacheca() {
         h('div', { class: 'bk-lav-h' }, h('h3', null, '📨 Messaggi da Camilla'), h('span', { class: 'meta' }, 'revisioni e tag')),
         rvSec, tagFast, tagSec,
         !rvSec && !tagFast && !tagSec ? h('p', { class: 'meta', style: 'margin:6px 0 0' }, 'Nessun messaggio nuovo.') : null);
-      $('bk-body').replaceChildren(...[shBanner(), cmsg, ws, nl.length ? section('bk-s-nopl', 'Senza una data', 'non hanno ancora un giorno: scegli tu quando farle', nl, { day: true }) : null].filter(Boolean));
+      $('bk-body').replaceChildren(...[shBanner(), cmsg, ws, nl.length ? section('bk-s-nopl', 'Senza una data', 'non hanno ancora un giorno: scegli tu quando farle', nl, { day: true }) : null, mandSec].filter(Boolean));
       wkShown = true;
     } else if (capo) wkShown = true; else wkEl = $('bk-body').querySelector('.wk-sec');
   }
   if (!wkShown) {
-  $('bk-body').replaceChildren(...[shBanner(), m.admin ? vistaSw() : null, tbar, prog, vant, tools, urgSec, rvGrSec, (m.admin && rvSplit) || rvQSec, bkModSec(m, 'mie'), lavSec,
+  $('bk-body').replaceChildren(...[shBanner(), m.admin ? vistaSw() : null, tbar, prog, vant, tools, urgSec, rvGrSec, (m.admin && rvSplit) || rvQSec, bkModSec(m, 'mie'), lavSec, mandSec,
     bkMessaggio(m),
         weekend && buffer && B.late.length ? section('bk-s-buffer', 'Buffer del weekend', 'cose rimaste aperte in settimana: recuperale se puoi, il resto torna lunedì', B.late, { ordKey: 'buffer-' + td, why: true }, 'buffer') : null,
     weekend && buffer && B.late.length && !B.oggi.length ? null : section('bk-s-oggi', 'Oggi', cap1(longDay(td)) + (venerdi ? ' · quello che non chiudi oggi passa nel buffer del weekend' : '') + (!weekend && B.late.length ? ' · ' + B.late.length + (B.late.length === 1 ? ' slittata dai giorni scorsi' : ' slittate dai giorni scorsi') : ''), oggiList, { ordKey: td, imp: impOn(m.k, td), empty: isWork(td) ? (fattiN ? 'Tutto fatto per oggi! Qui sotto trovi le attività bonus, se ti va di portarti avanti.' : 'Niente pianificato per oggi: qui sotto trovi le attività bonus.') : 'Oggi è libero. Goditelo!' }, 'today'),
