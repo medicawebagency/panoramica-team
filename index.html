@@ -2627,7 +2627,11 @@ function rvAutori(t, me) {
 const revName = (t) => { const r = t ? discRef(t) : ''; if (r && member(r)) return member(r).nome; const a = S.team.find((m) => m.admin); return a ? a.nome : 'Camilla'; };
 // Chi rivede il lavoro di chi: la grafica di Ludovica (una parte del calendario) la rivede Lisa
 const REV_DI = { ludovica: { grafica: 'lisa' } };
-const revDi = (byK, t) => { const fk = t && t.f && t.f.k; const r = (REV_DI[byK] || {})[fk]; return r && member(r) && r !== byK ? r : ''; };
+const GRAF_RE = /grafic|carosell|stori|copertin|banner|locandin|sponsorizzat|palette|impagin|canva/i;
+const isGrafica = (t, it) => { if (!t) return false; if (t.f && ['grafica', 'controllo'].includes(t.f.k)) return t.f.k === 'grafica';
+  if (t.kind === 'extra' && t.r) return ['grafica', 'sponsorizzata', 'stories'].includes(t.r.tipo) || GRAF_RE.test(str(t.r.t));
+  if (it && it.mia) return GRAF_RE.test(str(it.t) + ' ' + str(it.desc)); return false; };
+const revDi = (byK, t, it) => { const R = REV_DI[byK] || {}; const r = R[(t && t.f && t.f.k) || ''] || (R.grafica && isGrafica(t, it) ? R.grafica : ''); return r && member(r) && r !== byK ? r : ''; };
 // a chi tocca una revisione: al revisore indicato, se c'è; altrimenti a chi coordina
 const revTocca = (d, m) => d && m && (d.revisore && member(d.revisore) ? d.revisore === m.k : (m.admin || discRef(taskFromKey(d.key, d)) === m.k));
 const discTagDraft = {};
@@ -2786,8 +2790,9 @@ async function revAggancia(t, byK) {
 // Le fasi che non vanno rimandate in revisione quando si chiudono
 const NO_REV = ['revisione', 'controllo', 'approvazione', 'approvato', 'programmato'];
 async function discOnDone(it, byK) {
-  if (it.mia) return false;
-  const t = it.task && it.task.key ? it.task : taskFromKey(it.key, it);
+  const t0 = it.task && it.task.key ? it.task : (it.mia ? { key: it.key, kind: 'mio', t: str(it.t), cli: str(it.cli) } : null);
+  if (it.mia && !revDi(byK, t0, it)) return false;
+  const t = t0 || taskFromKey(it.key, it);
   const backOf = { revisione: 'testi', controllo: 'grafica' };
   if (t.kind === 'social' && t.f && backOf[t.f.k] && t.c) {
     const tt = taskS(t.c, FS.find((f) => f.k === backOf[t.f.k])); const dt = S.disc[discId(tt.key)];
@@ -2804,13 +2809,14 @@ async function discOnDone(it, byK) {
   if (isRev) { if (cur.stato === 'revisione' || cur.stato === 'modifica') return false; await discSave(t, { autore: str(cur.autore) || byK, fattoAt: today() }, null); return false; }
   if (cur.stato === 'ok') return false;
   if (cur.stato === 'revisione' && cur.autore === byK && cur.fattoAt === today()) return true;
-  const rv = revDi(byK, t);
+  const rv = revDi(byK, t, it);
   if (rv) {
     // ha fatto la sua parte, non tutta la fase: la fase resta "ci stanno lavorando" (arancione) e la sua parte va in revisione al revisore
     const rvN = member(rv).nome;
-    await discSave(t, { stato: 'revisione', autore: byK, fattoAt: today(), revisore: rv, parz: true }, { tipo: 'richiesta', t: 'Ha finito la sua parte di ' + str(t.f.n).toLowerCase() + ': pronta da rivedere per ' + rvN, tag: [rv] });
+    const cosa = t.f ? 'la sua parte di ' + str(t.f.n).toLowerCase() : 'la grafica'; const parz = !!t.f;
+    await discSave(t, { stato: 'revisione', autore: byK, fattoAt: today(), revisore: rv, parz, ...(t.f ? {} : { t: str(it.t || t.t), cli: str(it.cli || t.cli) }) }, { tipo: 'richiesta', t: 'Ha finito ' + cosa + ': pronta da rivedere per ' + rvN, tag: [rv] });
     try { if (t.kind === 'ant' && t.c && t.mk) await saveAnt(t.c, t.mk, t.f.k, { s: 'doing' }); else if (t.kind === 'social' && t.c) await save('social/' + t.c.id, { fasi: { [t.f.k]: { s: 'doing' } }, agg: stamp() }); } catch (e) { /* niente */ }
-    try { notifyTag([rv], 'Da rivedere: ' + str(t.f.n).toLowerCase() + ' fatta da ' + ((member(byK) || {}).nome || ''), t); } catch (e) { /* niente */ }
+    try { notifyTag([rv], 'Da rivedere: ' + (t.f ? str(t.f.n).toLowerCase() : str(it.t || t.t)) + ' fatta da ' + ((member(byK) || {}).nome || ''), t); } catch (e) { /* niente */ }
     return true;
   }
   await discSave(t, { stato: 'revisione', autore: byK, fattoAt: today(), revisore: '', parz: false }, { tipo: 'richiesta', t: 'Ha completato l\'attività: è pronta da rivedere' });
@@ -4960,7 +4966,12 @@ function renderBacheca() {
     h('ul', { class: 'bk-lav-l' }, inLav.sort((a, b) => progOf(b.key) - progOf(a.key)).map((it) => { const tt = it.task && it.task.key ? it.task : taskFromKey(it.key, it); return h('li', null,
       h('button', { class: 'bk-lav-t', type: 'button', onclick: () => (it.edit ? it.edit() : dlgPlan(it.task || tt)) }, h('b', null, str(it.cli)), ' · ' + str(it.t)), progDots(tt), h('span', { class: 'meta' }, progOf(it.key) + '/' + PROG_N + (it.giorno ? ' · ' + fmtDay(it.giorno) : ''))); }))) : null;
   // Revisioni da fare: in alto, in ordine di scadenza, con quante farne oggi per non bloccare la catena
-  const rvQ = rvPlan(m); const rvTd = today();
+  const rvQ0 = rvPlan(m); const rvQ = m.admin ? rvQ0 : { ...rvQ0, L: rvQ0.L.filter((x) => !(x.d && x.d.revisore === m.k)) }; const rvTd = today();
+  // per chi rivede il lavoro di una collega (Lisa con la grafica di Ludovica): una sezione a parte
+  const rvMie = m.admin ? [] : daRiv.filter((d) => d.revisore === m.k);
+  const rvGrSec = rvMie.length ? h('section', { class: 'bk-lav bk-rvq', id: 'bk-s-rvgr' },
+    h('div', { class: 'bk-lav-h' }, h('h3', null, '🎨 Grafiche da rivedere · ' + rvMie.length), h('span', { class: 'meta' }, 'il lavoro di ' + [...new Set(rvMie.map((d) => (member(d.autore) || {}).nome).filter(Boolean))].join(', ') + ' che passa da te: approva o rimanda con le modifiche')),
+    h('ul', { class: 'bk-rows' }, rvMie.map((d) => revRow(d, 'rev')))) : null;
   if (rvQ.L.length) { rvG.fast = []; rvG.mese = []; rvG.dopo = []; rvG.altro = []; }
   const rvQSec = rvQ.L.length ? h('section', { class: 'bk-lav bk-rvq', id: 'bk-s-rvq' },
     h('div', { class: 'bk-lav-h' }, h('h3', null, '🔍 Revisioni da fare'), h('span', { class: 'meta' }, (rvQ.n ? 'oggi ' + rvQ.n + (rvQ.n === 1 ? ' revisione' : ' revisioni') + ' (circa ' + fmtH(rvQ.h) + ') per restare nei tempi dei calendari' : 'niente in scadenza') + ' · ' + rvQ.L.length + ' in tutto · se non le fai si ferma chi viene dopo')),
@@ -5118,7 +5129,7 @@ function renderBacheca() {
     } else if (capo) wkShown = true; else wkEl = $('bk-body').querySelector('.wk-sec');
   }
   if (!wkShown) {
-  $('bk-body').replaceChildren(...[shBanner(), m.admin ? vistaSw() : null, tbar, prog, vant, tools, urgSec, (m.admin && rvSplit) || rvQSec, bkModSec(m, 'mie'), lavSec,
+  $('bk-body').replaceChildren(...[shBanner(), m.admin ? vistaSw() : null, tbar, prog, vant, tools, urgSec, rvGrSec, (m.admin && rvSplit) || rvQSec, bkModSec(m, 'mie'), lavSec,
     bkMessaggio(m),
         weekend && buffer && B.late.length ? section('bk-s-buffer', 'Buffer del weekend', 'cose rimaste aperte in settimana: recuperale se puoi, il resto torna lunedì', B.late, { ordKey: 'buffer-' + td, why: true }, 'buffer') : null,
     weekend && buffer && B.late.length && !B.oggi.length ? null : section('bk-s-oggi', 'Oggi', cap1(longDay(td)) + (venerdi ? ' · quello che non chiudi oggi passa nel buffer del weekend' : '') + (!weekend && B.late.length ? ' · ' + B.late.length + (B.late.length === 1 ? ' slittata dai giorni scorsi' : ' slittate dai giorni scorsi') : ''), oggiList, { ordKey: td, imp: impOn(m.k, td), empty: isWork(td) ? (fattiN ? 'Tutto fatto per oggi! Qui sotto trovi le attività bonus, se ti va di portarti avanti.' : 'Niente pianificato per oggi: qui sotto trovi le attività bonus.') : 'Oggi è libero. Goditelo!' }, 'today'),
