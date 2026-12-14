@@ -5933,6 +5933,38 @@ async function resolveNames() {
   db.collection('branding').onSnapshot((q) => { S.brand = q.docs.map((d) => ({ id: d.id, ...d.data() })); S.loaded.brand = true; done(); render(); }, fail);
   db.doc('progetti/crm-lead').onSnapshot((d) => { S.crm = d.exists ? d.data() : null; renderCrm(); }, () => {});
   db.collection('progetti').onSnapshot((q) => { const o = {}; q.docs.forEach((d) => { o[d.id] = d.data() || {}; }); S.progetti = o; renderCrm(); renderDocTeam(); }, () => {});
+  db.collection('credenziali').onSnapshot((q) => { window.__cred = q.docs.map((d) => ({ id: d.id, ...(d.data() || {}) })); window.__credDraw && window.__credDraw(); }, () => {});
+})();
+(function () {
+  const st = document.createElement('style');
+  st.textContent = '.cr-box{margin:22px 0 8px;border:1px solid var(--line);border-radius:var(--r,14px);background:var(--panel);padding:14px 16px}.cr-box>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;font-weight:800;font-size:15px}.cr-box>summary::-webkit-details-marker{display:none}.cr-box>summary .cr-n{background:var(--soft);border-radius:999px;padding:1px 9px;font-size:12px}.cr-box>summary .cr-sub{color:var(--muted);font-weight:500;font-size:12px;margin-left:auto}.cr-list{display:grid;gap:10px;margin-top:12px}.cr-it{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);display:grid;gap:6px}.cr-it h4{margin:0;font-size:14px}.cr-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}.cr-row .l{min-width:70px;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}.cr-row code{font-size:13px;background:var(--soft);border-radius:6px;padding:2px 7px;word-break:break-all}.cr-row a{font-weight:700;color:var(--ink);word-break:break-all}.cr-b{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:2px 10px;font:inherit;font-size:12px;cursor:pointer}.cr-b:hover{border-color:var(--ink)}.cr-nota{margin:0;color:var(--muted);font-size:12.5px}';
+  document.head.appendChild(st);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let open = false;
+  function copia(t, b) {
+    const ok = () => { const o = b.textContent; b.textContent = 'Copiato ✓'; setTimeout(() => { b.textContent = o; }, 1400); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, () => fb()); else fb();
+    function fb() { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (e) {} ta.remove(); }
+  }
+  function draw() {
+    const home = document.getElementById('home');
+    if (!home) return;
+    const L = (window.__cred || []).slice().sort((a, b) => String(a.titolo || a.id).localeCompare(String(b.titolo || b.id)));
+    let box = home.querySelector('.cr-box');
+    if (!L.length) { if (box) box.remove(); return; }
+    const html = '<summary><span>🔑 Credenziali da ricordare</span><span class="cr-n">' + L.length + '</span><span class="cr-sub">' + (open ? 'chiudi' : 'apri') + '</span></summary><div class="cr-list">' + L.map((c) => '<div class="cr-it"><h4>' + esc(c.titolo || c.id) + '</h4>' +
+      (c.url ? '<div class="cr-row"><span class="l">Link</span><a href="' + esc(c.url) + '" target="_blank" rel="noopener">' + esc(c.url) + '</a><button class="cr-b" data-cp="' + esc(c.url) + '">Copia</button></div>' : '') +
+      (c.utente ? '<div class="cr-row"><span class="l">Utente</span><code>' + esc(c.utente) + '</code><button class="cr-b" data-cp="' + esc(c.utente) + '">Copia</button></div>' : '') +
+      (c.password ? '<div class="cr-row"><span class="l">Password</span><code class="cr-pw" data-pw="' + esc(c.password) + '">••••••••••</code><button class="cr-b" data-show>Mostra</button><button class="cr-b" data-cp="' + esc(c.password) + '">Copia</button></div>' : '') +
+      (c.nota ? '<p class="cr-nota">' + esc(c.nota) + '</p>' : '') + '</div>').join('') + '</div>';
+    if (!box) { box = document.createElement('details'); box.className = 'cr-box'; box.addEventListener('toggle', () => { open = box.open; const s = box.querySelector('.cr-sub'); if (s) s.textContent = open ? 'chiudi' : 'apri'; }); box.addEventListener('click', (e) => { const b = e.target.closest('.cr-b'); if (!b) return; e.preventDefault(); if (b.hasAttribute('data-cp')) copia(b.getAttribute('data-cp'), b); else if (b.hasAttribute('data-show')) { const pw = b.parentNode.querySelector('.cr-pw'); const vis = b.textContent === 'Nascondi'; pw.textContent = vis ? '••••••••••' : pw.getAttribute('data-pw'); b.textContent = vis ? 'Mostra' : 'Nascondi'; } }); }
+    if (box.dataset.h !== html) { box.innerHTML = html; box.dataset.h = html; }
+    box.open = open;
+    if (box.parentNode !== home) home.appendChild(box);
+  }
+  window.__credDraw = draw;
+  const watch = () => { const home = document.getElementById('home'); if (!home) return setTimeout(watch, 500); new MutationObserver(() => { if (window.__cred && window.__cred.length && !home.querySelector('.cr-box')) draw(); }).observe(home, { childList: true }); draw(); };
+  watch();
 })();
 </script>
 </body>
