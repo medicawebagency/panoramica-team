@@ -3750,12 +3750,22 @@ function dlgRvEsito(it, next, undo) {
   const b2 = h('button', { type: 'button', class: 'rv-ch', onclick: () => sel('mod') }, h('b', null, '✏️ Rimanda a ' + aut), h('span', null, 'Servono modifiche: le trova nella sua bacheca in "Da sistemare". Quando ha sistemato, torna a te.'));
   const sel = (m0) => { mode = m0; b1.classList.toggle('on', m0 === 'ok'); b2.classList.toggle('on', m0 === 'mod'); };
   let went = false;
-  openDlg('Com\'è andata la revisione?', str(d.cli) + ' · ' + str(d.t), [h('div', { class: 'rv-chs' }, b1, b2), ta, pk.strip, h('div', null, pk.fin, pk.btn),
+  const links0 = arr((S.disc[discId(d.key)] || d).link);
+  const lu = h('input', { type: 'url', placeholder: 'Incolla un link (Canva, Drive, calendario...)' });
+  const ln = h('input', { type: 'text', placeholder: 'Nome (facoltativo)' });
+  const lnkBox = h('div', { class: 'rv-box' }, h('span', { class: 'fld', style: 'margin:0' }, '🔗 Link al lavoro'),
+    links0.length ? h('ul', { style: 'margin:0; padding-left:18px' }, links0.map((l) => h('li', null, h('a', { href: str(l.u), target: '_blank', rel: 'noopener' }, str(l.n) || str(l.u))))) : h('p', { class: 'meta', style: 'margin:0' }, 'Non c\'è ancora nessun link: aggiungilo, così chi riceve il lavoro lo può vedere.'),
+    h('div', { style: 'display:flex; gap:8px; flex-wrap:wrap' }, lu, ln));
+  openDlg('Com\'è andata la revisione?', str(d.cli) + ' · ' + str(d.t), [h('div', { class: 'rv-chs' }, b1, b2), ta, pk.strip, h('div', null, pk.fin, pk.btn), lnkBox,
     h('p', { class: 'meta', style: 'margin:0' }, 'Dopo ti chiedo quanto tempo ci hai messo.')],
-    [h('button', { class: 'btn', type: 'button', onclick: closeDlg }, 'Annulla'), h('button', { class: 'btn primary', type: 'button', onclick: () => {
+    [h('button', { class: 'btn', type: 'button', onclick: closeDlg }, 'Annulla'), h('button', { class: 'btn primary', type: 'button', onclick: async () => {
       const x = ta.value.trim(); const imgs = pk.list();
       if (pk.busy()) { toast('Aspetta un attimo: sto ancora caricando l\'immagine'); return; }
       if (mode === 'mod' && !x && !imgs.length) { ta.focus(); toast('Scrivi le modifiche (o incolla uno screen) per ' + aut); return; }
+      const raw = lu.value.trim(); const u = raw ? normUrl(raw) : '';
+      if (raw && !u) { lu.focus(); toast('Il link non è completo: incollalo intero, per esempio da Canva o Drive'); return; }
+      if (mode === 'ok' && !u && !links0.length) { lu.focus(); toast('Per mandarlo a ' + revName() + ' serve il link al lavoro'); return; }
+      if (u) { const me = meMember(); const cur = S.disc[discId(d.key)] || d; await discSave(taskFromKey(d.key, d), { link: [...arr(cur.link), { u, n: ln.value.trim(), by: me ? me.k : '', at: new Date().toISOString() }] }, { tipo: 'link', t: 'Ha aggiunto un link: ' + (ln.value.trim() || u) }); }
       it.rvMode = mode; it.rvTxt = x; it.rvImg = imgs; went = true; next();
     } }, 'Avanti: il tempo')]);
   dlgOnClose = () => { if (!went && undo) undo(); };
@@ -4789,7 +4799,7 @@ function renderBacheca() {
     if (!it.rvD && !it.linkOk) { const tl = it.task && it.task.key ? it.task : (it.mia ? { key: it.key, kind: 'mio', t: str(it.t), cli: str(it.cli) } : taskFromKey(it.key, it)); const rv = revDi(m.k, tl, it);
       if (rv && !arr((S.disc[discId(it.key)] || {}).link).length) { dlgLinkObbl(it, tl, (member(rv) || {}).nome || 'chi rivede', () => { it.linkOk = true; complete(it, undo); }, undo); return; } }
     if (it.mia && !it.stima && !tmrOf(m.k, it.key)) { await finish(it); return; } dlgFine(m.k, it, () => finish(it), undo); };
-  bkCompleteRv = (dkey) => { const it = (bkTasks(m.k).out || []).find((x) => x.key === 'rv:' + dkey); if (!it || ro()) return false; it.rvMode = 'ok'; complete(it); return true; };
+  bkCompleteRv = (dkey) => { const it = (bkTasks(m.k).out || []).find((x) => x.key === 'rv:' + dkey); if (!it || ro()) return false; complete(it); return true; };
   bkComplete = (key) => { const it = (bkTasks(m.k).out || []).find((x) => x.key === key && !x.done0); if (!it || ro()) return false; complete(it, async () => { const tt = it.task && it.task.key ? it.task : taskFromKey(it.key, it); await discSave(tt, { prog: PROG_N - 1 }); }); return true; };
   const canTmr = !ro() && (planner() || (mine && mine.k === m.k) || (!mine && !presa));
   const row = (it, opt) => {
