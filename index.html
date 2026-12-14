@@ -3819,10 +3819,14 @@ function bkTasks(k) {
       mioX: x, open: () => dlgMia(k, x), edit: () => dlgMia(k, x), done: () => saveMia(k, { ...x, fatto: true, fattoAt: today() }) });
   });
   // le revisioni del lavoro delle colleghe: attività vere, con giorno e tempo
-  Object.values(S.disc || {}).forEach((d) => {
-    if (!d || !d.key || d.revisore !== k || d.stato !== 'revisione' || d.autore === k) return;
-    const key = 'rv:' + d.key; const t0 = taskFromKey(d.key, d); const aut = (member(d.autore) || {}).nome || '';
-    out.push({ key, kind: 'rv', cli: str(d.cli) || str(t0.cli), cat: t0.c ? catOf(t0.c) : null, t: 'Rivedere: ' + str(d.t), ctx: 'Da rivedere · lavoro di ' + aut, st: 'todo', due: rvDay(d), urg: !!d.urg, task: { key, sess: [] }, others: [], fuori: false, mia: true, stima: num(d.rvStima) || 1,
+  // in ordine di priorità: urgenti, poi l'ordine dei clienti nei calendari, poi le prime arrivate
+  const rvL = Object.values(S.disc || {}).filter((d) => d && d.key && d.revisore === k && d.stato === 'revisione' && d.autore !== k).map((d) => ({ d, t0: taskFromKey(d.key, d) }))
+    .sort((a, b) => (b.d.urg ? 1 : 0) - (a.d.urg ? 1 : 0) || (num((a.t0.c || {}).ordine) || 99) - (num((b.t0.c || {}).ordine) || 99) || str(a.d.fattoAt).localeCompare(str(b.d.fattoAt)));
+  rvL.forEach(({ d, t0 }) => {
+    const key = 'rv:' + d.key; const aut = (member(d.autore) || {}).nome || '';
+    const cliN = str(d.cli) || str(t0.cli); const mm = str(d.t).match(/^(.*?)\s+di\s+(\S+\s+\d{4})$/);
+    const tit = mm ? 'Rivedere ' + mm[1].toLowerCase() + ' ' + cliN + ' · ' + mm[2] : 'Rivedere ' + str(d.t).toLowerCase() + ' · ' + cliN;
+    out.push({ key, kind: 'rv', cli: cliN, cat: t0.c ? catOf(t0.c) : null, t: tit, ctx: 'Da rivedere · lavoro di ' + aut, st: 'todo', due: rvDay(d), urg: !!d.urg, task: { key, sess: [] }, others: [], fuori: false, mia: true, stima: num(d.rvStima) || 1,
       rvD: d, open: () => dlgDisc(d.key, d), done: async function () { await rvEsito(d, this.rvMode || 'ok', this.rvTxt, this.rvImg, k); } });
   });
   // le sessioni segnate ok sono ore già lavorate (attività finita a metà): non restano da fare
@@ -4142,6 +4146,9 @@ function bkBuckets(k) {
       else B.nopl.push(it);
     }
   });
+  // quello che non ha un giorno va tra le cose di oggi (non solo nella settimana): così non si perde niente, anche le attività piccole
+  const mk0 = member(k);
+  if (mk0 && !mk0.admin && !VMIN.includes(k) && B.nopl.length) { B.oggi.push(...B.nopl.map((it) => ({ ...it, nopl: true, ore: it.ore || it.stima }))); B.nopl = []; }
   // le attività dei calendari che non sono ancora pronte (manca la fase prima o il suo OK) non vanno tra quelle da fare oggi
   const nonPronta = (it) => it.kind === 'social' && !!swapReady(it);
   B.attesa = [...B.late, ...B.oggi, ...B.dom].filter(nonPronta).map((it) => ({ ...it, perche: swapReady(it) }));
