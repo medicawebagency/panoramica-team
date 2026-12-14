@@ -2183,7 +2183,7 @@ async function discSave(t, patch, msg) {
 }
 // ---- Avanzamento indicativo (4 pallini): per ricordarsi dove si era rimaste ----
 const PROG_N = 4;
-let bkComplete = null; // lo imposta la bacheca aperta: chiude un'attività dalla sua chiave
+let bkComplete = null; let bkCompleteRv = null; // lo imposta la bacheca aperta: chiude un'attività dalla sua chiave
 const progOf = (key) => { const d = S.disc[discId(key)]; return d ? Math.max(0, Math.min(PROG_N, Math.round(num(d.prog)))) : 0; };
 async function setProg(t, n) {
   const me = meMember(); if (ro() || !t || !t.key) return;
@@ -2342,6 +2342,18 @@ function discBox(t) {
           const pick = (k) => { revScelta[t.key] = sel === k ? '' : k; draw(); };
           const choice = (k, ico, tit, sub) => h('button', { type: 'button', class: 'rv-ch' + (sel === k ? ' on' : ''), 'aria-expanded': String(sel === k), onclick: () => pick(k) }, h('b', null, ico + ' ' + tit), h('span', null, sub));
           rows.push(h('div', { class: 'rv-ch-h' }, h('span', { class: 'fld', style: 'margin:0' }, altro ? 'La tua revisione del lavoro di ' + autN : 'La tua revisione'), st === 'ok' ? h('span', { class: 'meta' }, 'già approvato') : null));
+          const revCol = d.revisore && me && d.revisore === me.k && !me.admin;
+          if (revCol) {
+            rows.push(h('div', { class: 'rv-chs' },
+              choice('fine', '🏁', 'Ho concluso: manda a ' + revName(), 'È a posto, anche con le tue sistemazioni. Ti chiedo il tempo e va in revisione a ' + revName() + '.'),
+              choice('mod', '✏️', 'Servono modifiche', 'Scrivi cosa cambiare, anche con degli screen. Arriva a ' + aChi + ' nella sua bacheca.')));
+            if (sel === 'fine') rows.push(h('div', { class: 'rv-box' }, h('p', { class: 'meta', style: 'margin:0' }, 'Si apre la finestra per segnare quanto tempo ci hai messo, poi il lavoro passa a ' + revName() + '.'),
+              h('div', { class: 'btn-row' }, h('button', { class: 'btn', type: 'button', onclick: () => pick('fine') }, 'Annulla'), h('button', { class: 'btn primary', type: 'button', onclick: () => {
+                delete revScelta[t.key]; closeDlg();
+                let ok = false; try { ok = !!(bkCompleteRv && bkCompleteRv(d.key)); } catch (e) { ok = false; }
+                if (!ok) rvEsito(d, 'ok', '', [], me.k).then(render);
+              } }, '🏁 Concludi e segna il tempo'))));
+          } else
           rows.push(h('div', { class: 'rv-chs' },
             choice('ok', '✅', 'Va bene così', 'Approvi il lavoro' + (altro ? ': ' + autN + ' vede l\'OK.' : '.') + ' Puoi aggiungere un complimento.'),
             choice('mod', '✏️', 'Servono modifiche', 'Scrivi cosa cambiare, anche con degli screen. Arriva a ' + aChi + ' nella sua bacheca.'),
@@ -3679,6 +3691,7 @@ $('btn-add-rq').addEventListener('click', () => dlgReq(null));
 // sposta al prossimo giorno lavorativo quello che resta da fare oggi (o in ritardo) di questa persona
 async function rimanda(it, k) {
   const td = today(), dn = nextWorkday(td), who = it.supp || k;
+  if (it.rvD) { await rvSposta(it.rvD, dn); return; }
   if (it.mia && it.mioX) { if (await saveMia(k, { ...it.mioX, d: dn })) toast('⏭ Rimandata a ' + fmtDay(dn) + ': ' + it.t); return; }
   const t = it.task && it.task.key && it.task.kind ? it.task : taskFromKey(it.key, it);
   if (!t || !t.kind) { toast('Questa attività non si può rimandare da qui: aprila e cambia il giorno.'); return; }
@@ -3712,6 +3725,55 @@ function bkItems(k) {
 }
 // lavoro già mandato in revisione a una collega (es. la grafica di Ludovica a Lisa): non resta tra le cose da fare di chi l'ha fatto
 const inRevDa = (key, k) => { const d = S.disc[discId(key)]; return !!(d && d.autore === k && d.revisore && d.revisore !== k && (d.stato === 'revisione' || d.stato === 'ok')); };
+// ---- Revisione del lavoro di una collega come attività vera (Lisa rivede la grafica di Ludovica) ----
+const rvDay = (d) => { const td = today(); const g = str(d.rvGiorno); if (g && g >= td) return g; return isWork(td) ? td : nextWorkday(td); };
+async function rvSposta(d, day) { const t = taskFromKey(d.key, d); if (await discSave(t, { rvGiorno: day })) toast('Spostata a ' + fmtDay(day)); render(); }
+// esito della revisione fatta dalla revisora: "concluso" → passa a Camilla; "modifiche" → torna a chi l'ha fatta
+async function rvEsito(d, mode, txt, imgs, byK) {
+  const t = taskFromKey(d.key, d); const by = member(byK) || {}; const aut = member(d.autore) || {};
+  if (mode === 'mod') {
+    await discSave(t, { stato: 'modifica', esitoBy: byK, esitoAt: today() }, { tipo: 'modifica', t: str(txt), ...(arr(imgs).length ? { img: imgs } : {}), tag: [d.autore] });
+    try { notifyTag([d.autore], 'Modifiche da fare: ' + (str(txt) || 'vedi le immagini'), t); } catch (e) { /* niente */ }
+    toast('Mandato a ' + (aut.nome || '') + ': lo trova in "Da sistemare"'); return;
+  }
+  // concluso: la fase è completa e va in revisione a chi coordina
+  try { if (t.kind === 'ant' && t.c && t.mk && t.f) await saveAnt(t.c, t.mk, t.f.k, { s: 'done' }); else if (t.kind === 'social' && t.c && t.f) await save('social/' + t.c.id, { fasi: { [t.f.k]: { s: 'done' } }, agg: stamp() }); } catch (e) { /* niente */ }
+  await discSave(t, { stato: 'revisione', autore: byK, revisore: '', parz: false, fattoAt: today(), rivistoDa: byK }, { tipo: 'richiesta', t: (by.nome || '') + ' ha rivisto' + (aut.nome ? ' il lavoro di ' + aut.nome : '') + ' e l\'ha concluso' + (str(txt) ? ': ' + str(txt) : '') + '. Pronto per la revisione di ' + revName(), ...(arr(imgs).length ? { img: imgs } : {}) });
+  toast('Concluso: è arrivato a ' + revName() + ' per la revisione');
+}
+// scelta prima della finestra del tempo: concludere (→ Camilla) o rimandare con modifiche (→ chi l'ha fatto)
+function dlgRvEsito(it, next, undo) {
+  const d = it.rvD; const aut = (member(d.autore) || {}).nome || 'chi l\'ha fatto';
+  let mode = 'ok'; const pk = imgPicker();
+  const ta = pk.attach(h('textarea', { class: 'disc-ta', rows: '4', placeholder: 'Facoltativo se concludi: una nota per Camilla. Obbligatorio se rimandi: le modifiche per ' + aut + '.' }));
+  const b1 = h('button', { type: 'button', class: 'rv-ch on', onclick: () => sel('ok') }, h('b', null, '🏁 Ho concluso: manda a ' + revName()), h('span', null, 'È a posto (anche con le sistemazioni fatte da te). La fase diventa completa e va in revisione a ' + revName() + '.'));
+  const b2 = h('button', { type: 'button', class: 'rv-ch', onclick: () => sel('mod') }, h('b', null, '✏️ Rimanda a ' + aut), h('span', null, 'Servono modifiche: le trova nella sua bacheca in "Da sistemare". Quando ha sistemato, torna a te.'));
+  const sel = (m0) => { mode = m0; b1.classList.toggle('on', m0 === 'ok'); b2.classList.toggle('on', m0 === 'mod'); };
+  let went = false;
+  openDlg('Com\'è andata la revisione?', str(d.cli) + ' · ' + str(d.t), [h('div', { class: 'rv-chs' }, b1, b2), ta, pk.strip, h('div', null, pk.fin, pk.btn),
+    h('p', { class: 'meta', style: 'margin:0' }, 'Dopo ti chiedo quanto tempo ci hai messo.')],
+    [h('button', { class: 'btn', type: 'button', onclick: closeDlg }, 'Annulla'), h('button', { class: 'btn primary', type: 'button', onclick: () => {
+      const x = ta.value.trim(); const imgs = pk.list();
+      if (pk.busy()) { toast('Aspetta un attimo: sto ancora caricando l\'immagine'); return; }
+      if (mode === 'mod' && !x && !imgs.length) { ta.focus(); toast('Scrivi le modifiche (o incolla uno screen) per ' + aut); return; }
+      it.rvMode = mode; it.rvTxt = x; it.rvImg = imgs; went = true; next();
+    } }, 'Avanti: il tempo')]);
+  dlgOnClose = () => { if (!went && undo) undo(); };
+}
+// prima di mandare in revisione la grafica: serve il link (Canva, Drive...)
+function dlgLinkObbl(it, t, rvN, next, undo) {
+  const lu = h('input', { type: 'url', placeholder: 'Incolla il link (Canva, Drive, il calendario...)' });
+  const ln = h('input', { type: 'text', placeholder: 'Nome (es. Caroselli gennaio)' });
+  let went = false;
+  openDlg('Manca il link per ' + rvN, str(it.cli) + ' · ' + str(it.t), [h('p', { style: 'margin:0' }, rvN + ' deve poter vedere il lavoro: aggiungi il link al feed, ai caroselli o al calendario prima di mandarglielo.'), field('Link', lu), field('Nome (facoltativo)', ln)],
+    [h('button', { class: 'btn', type: 'button', onclick: closeDlg }, 'Annulla'), h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+      const u = normUrl(lu.value); if (!u) { lu.focus(); toast('Incolla un link completo, per esempio da Canva o Drive'); return; }
+      const me = meMember(); const d = S.disc[discId(t.key)] || {};
+      await discSave(t, { link: [...arr(d.link), { u, n: ln.value.trim(), by: me ? me.k : '', at: new Date().toISOString() }] }, { tipo: 'link', t: 'Ha aggiunto un link: ' + (ln.value.trim() || u) });
+      went = true; next();
+    } }, 'Salva il link e continua')]);
+  dlgOnClose = () => { if (!went && undo) undo(); };
+}
 function bkTasks(k) {
   const out = [], prossime = [];
   const sc = (S.cfg && S.cfg.scadenze) || {};
@@ -3755,6 +3817,13 @@ function bkTasks(k) {
     const key = 'mio-' + x.id;
     out.push({ key, kind: 'mio', cli: str(x.cli) || 'Le mie attività', cat: null, t: x.t, desc: str(x.desc), ctx: 'Mia attività', st: 'todo', due: str(x.d), urg: !!x.urg, task: { key, sess: [] }, others: [], fuori: true, mia: true, stima: num(x.ore) || 0,
       mioX: x, open: () => dlgMia(k, x), edit: () => dlgMia(k, x), done: () => saveMia(k, { ...x, fatto: true, fattoAt: today() }) });
+  });
+  // le revisioni del lavoro delle colleghe: attività vere, con giorno e tempo
+  Object.values(S.disc || {}).forEach((d) => {
+    if (!d || !d.key || d.revisore !== k || d.stato !== 'revisione' || d.autore === k) return;
+    const key = 'rv:' + d.key; const t0 = taskFromKey(d.key, d); const aut = (member(d.autore) || {}).nome || '';
+    out.push({ key, kind: 'rv', cli: str(d.cli) || str(t0.cli), cat: t0.c ? catOf(t0.c) : null, t: 'Rivedere: ' + str(d.t), ctx: 'Da rivedere · lavoro di ' + aut, st: 'todo', due: rvDay(d), urg: !!d.urg, task: { key, sess: [] }, others: [], fuori: false, mia: true, stima: num(d.rvStima) || 1,
+      rvD: d, open: () => dlgDisc(d.key, d), done: async function () { await rvEsito(d, this.rvMode || 'ok', this.rvTxt, this.rvImg, k); } });
   });
   // le sessioni segnate ok sono ore già lavorate (attività finita a metà): non restano da fare
   out.forEach((it) => { const who = it.supp || k; it.sess = it.task.sess.filter((z) => z.m === who && !z.ok).sort((a, b) => a.d.localeCompare(b.d)); });
@@ -4152,6 +4221,7 @@ async function saveOrd(k, key, ids) {
 /* ---------- Sposta un'attività della bacheca a un altro giorno (vista a settimana) ---------- */
 async function bkSposta(k, it, day, from) {
   const td = today(); if (!day || ro()) return;
+  if (it.rvD) { await rvSposta(it.rvD, day); return; }
   if (it.mia) { const mi = arr((S.bkDoc[k] || {}).mie).find((z) => z && 'mio-' + z.id === it.key); if (mi) { await saveMia(k, { ...mi, d: day }); toast('Spostata a ' + fmtDay(day)); render(); } return; }
   const t = it.task && it.task.key ? it.task : taskFromKey(it.key, it);
   if (!t) return;
@@ -4538,6 +4608,7 @@ async function swapMove(k, it, from, to) {
     const tt = taskS(it.task.c, FS.find((f) => f.k === 'testi'));
     if (cellOf(it.task.c, 'testi').s !== 'done' && arr(tt.sess).some((z) => z.m === k && !z.ok && z.d === from)) await swapMove(k, { kind: 'social', task: tt, _pari: true }, from, to);
   }
+  if (it.rvD) { const t = taskFromKey(it.rvD.key, it.rvD); return discSave(t, { rvGiorno: to }); }
   if (it.mia) { const x = arr((S.bkDoc[k] || {}).mie).find((z) => z && 'mio-' + z.id === it.key); return x ? saveMia(k, { ...x, d: to }) : false; }
   const t = it.task; let moved = 0;
   const sess = arr(t.sess).filter((z) => { if (z.m === k && !z.ok && z.d === from) { moved += num(z.h); return false; } return true; }).map((z) => ({ ...z }));
@@ -4706,7 +4777,12 @@ function renderBacheca() {
     stat('', 'Entro ' + fmtDay(wEnd), B.sett.length, 'attività', 'bk-s-sett'),
     B.nopl.length ? stat('mut', 'Da pianificare', B.nopl.length, 'senza giorno', 'bk-s-nopl') : null);
   const finish = async (it) => { const n = bkFattiOggi(m.k).length; await it.done(); await saveFatto(m.k, it); if (!it.mia && progOf(it.key)) await discSave(it.task && it.task.key ? it.task : taskFromKey(it.key, it), { prog: 0 }); const me0 = meMember(); const rv = await discOnDone(it, m.k); /* il lavoro è di chi ha la bacheca: l'account è condiviso */ toast(rv ? 'Fatto! È arrivata a ' + revName(it.task && it.task.key ? it.task : taskFromKey(it.key, it)) + ' per la revisione.' : incoraggia(n + 1, it));; try { const tk = it.task || {}; const isProg = (it.kind === 'social' && tk.f && tk.f.k === 'programmato') || (it.kind === 'extra' && tk.r && /programm/i.test(str(tk.r.t))); const cc = tk.c || (tk.r && reqCli(tk.r)); if (isProg && cc && !ro()) setTimeout(() => dlgCop(cc, mkCur()), 400); } catch (e) { /* niente */ } };
-  const complete = async (it, undo) => { if (it.mia && !it.stima && !tmrOf(m.k, it.key)) { await finish(it); return; } dlgFine(m.k, it, () => finish(it), undo); };
+  const complete = async (it, undo) => {
+    if (it.rvD && !it.rvMode) { dlgRvEsito(it, () => complete(it, undo), undo); return; }
+    if (!it.rvD && !it.linkOk) { const tl = it.task && it.task.key ? it.task : (it.mia ? { key: it.key, kind: 'mio', t: str(it.t), cli: str(it.cli) } : taskFromKey(it.key, it)); const rv = revDi(m.k, tl, it);
+      if (rv && !arr((S.disc[discId(it.key)] || {}).link).length) { dlgLinkObbl(it, tl, (member(rv) || {}).nome || 'chi rivede', () => { it.linkOk = true; complete(it, undo); }, undo); return; } }
+    if (it.mia && !it.stima && !tmrOf(m.k, it.key)) { await finish(it); return; } dlgFine(m.k, it, () => finish(it), undo); };
+  bkCompleteRv = (dkey) => { const it = (bkTasks(m.k).out || []).find((x) => x.key === 'rv:' + dkey); if (!it || ro()) return false; it.rvMode = 'ok'; complete(it); return true; };
   bkComplete = (key) => { const it = (bkTasks(m.k).out || []).find((x) => x.key === key && !x.done0); if (!it || ro()) return false; complete(it, async () => { const tt = it.task && it.task.key ? it.task : taskFromKey(it.key, it); await discSave(tt, { prog: PROG_N - 1 }); }); return true; };
   const canTmr = !ro() && (planner() || (mine && mine.k === m.k) || (!mine && !presa));
   const row = (it, opt) => {
@@ -5136,7 +5212,7 @@ function renderBacheca() {
     } else if (capo) wkShown = true; else wkEl = $('bk-body').querySelector('.wk-sec');
   }
   if (!wkShown) {
-  $('bk-body').replaceChildren(...[shBanner(), m.admin ? vistaSw() : null, tbar, prog, vant, tools, urgSec, rvGrSec, (m.admin && rvSplit) || rvQSec, bkModSec(m, 'mie'), lavSec, mandSec,
+  $('bk-body').replaceChildren(...[shBanner(), m.admin ? vistaSw() : null, tbar, prog, vant, tools, urgSec, (m.admin && rvSplit) || rvQSec, bkModSec(m, 'mie'), lavSec, mandSec,
     bkMessaggio(m),
         weekend && buffer && B.late.length ? section('bk-s-buffer', 'Buffer del weekend', 'cose rimaste aperte in settimana: recuperale se puoi, il resto torna lunedì', B.late, { ordKey: 'buffer-' + td, why: true }, 'buffer') : null,
     weekend && buffer && B.late.length && !B.oggi.length ? null : section('bk-s-oggi', 'Oggi', cap1(longDay(td)) + (venerdi ? ' · quello che non chiudi oggi passa nel buffer del weekend' : '') + (!weekend && B.late.length ? ' · ' + B.late.length + (B.late.length === 1 ? ' slittata dai giorni scorsi' : ' slittate dai giorni scorsi') : ''), oggiList, { ordKey: td, imp: impOn(m.k, td), empty: isWork(td) ? (fattiN ? 'Tutto fatto per oggi! Qui sotto trovi le attività bonus, se ti va di portarti avanti.' : 'Niente pianificato per oggi: qui sotto trovi le attività bonus.') : 'Oggi è libero. Goditelo!' }, 'today'),
