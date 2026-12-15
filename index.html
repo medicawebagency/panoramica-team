@@ -1579,7 +1579,7 @@ function renderSocial() {
     stoPlus.length ? h('details', { style: 'margin-top:10px' }, h('summary', { style: 'cursor:pointer;font-size:13px;font-weight:700;color:var(--muted)' }, '✨ Se c\'è tempo (' + stoPlus.length + ')'), h('div', null, stoPlus.map(stoRow))) : null);
   wrap.replaceChildren(
     S.sTick ? h('p', { class: 'sx-tick-hint' }, '✓ Spunta veloce: clicca una tappa per segnarla fatta, riclicca per rimetterla da fare. Vale anche per le attività delle altre. Quando hai finito, premi di nuovo il pulsante.') : null,
-    h('h3', { class: 'sx-t' }, 'Dove sono i calendari'), pipe,
+    /* "Dove sono i calendari" tolto: ripeteva la tabella cliente per cliente */
     h('h3', { class: 'sx-t' }, 'Cliente per cliente'), legend,
     h('div', { class: 'sx-grid' }, hdr, ...(listVis.length ? listVis.map(rowOf) : [h('p', { class: 'empty' }, qq ? 'Nessun cliente con questo nome.' : 'Nessun calendario da mostrare.')])),
     stoSec, pausedBox, antSec);
