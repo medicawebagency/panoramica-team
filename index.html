@@ -1563,7 +1563,7 @@ function renderSocial() {
   const antRow = (c) => h('div', { class: 'an-row' }, h('button', { class: 'sx-cl sx-clb', type: 'button', onclick: () => dlgClient(c) }, h('span', { class: 'sx-name' }, str(c.cliente))),
     ...months.map((mk) => h('div', { class: 'an-m' }, AF.map((f) => { const st = antSt(c, mk, f); const x = antCell(c, mk, f.k);
       return h('button', { type: 'button', class: 'sx-step an-st ' + st, title: f.n + ' di ' + mkName(mk) + ': ' + STLA[st] + (x.chi.length ? ' · ' + x.chi.map((k) => (member(k) || {}).nome).join(', ') : '') + (x.sess.length ? ' · ' + x.sess.map((z) => fmtDay(z.d)).join(', ') : ''), 'aria-label': str(c.cliente) + ', ' + f.n + ' di ' + mkName(mk) + ': ' + STLA[st], onclick: () => (S.sTick && planner() && !ro() ? tickAnt(c, mk, f) : dlgAnt(c, mk, f)) },
-        st === 'done' ? null : x.chi.length && (f.k !== 'revisione' || st !== 'todo') ? avs(x.chi, true) : st === 'plan' ? h('span', { class: 'sx-lab' }, '📅') : null);
+        st === 'done' ? null : x.chi.length && (st !== 'todo' || (x.set && f.k !== 'revisione')) ? avs(x.chi, true) : st === 'plan' ? h('span', { class: 'sx-lab' }, '📅') : null);
     }))));
   const antSec = h('section', { class: 'an-sec' },
     h('div', { style: 'display:flex; align-items:center; gap:10px; flex-wrap:wrap' }, h('h3', { class: 'sx-t', style: 'margin-right:auto' }, 'Mesi successivi'),
