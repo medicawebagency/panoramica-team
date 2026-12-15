@@ -1487,10 +1487,10 @@ function renderSocial() {
   const listVis = vis.filter((c) => !(S.sHide && ndOf(c) === FS.length));
   const paused = clAll.filter((c) => c.pausa && (!qq || str(c.cliente).toLowerCase().includes(qq)));
   const dStato = (c, f) => { const dz = S.disc[discId('s:' + c.id + ':' + f.k)]; return dz ? str(dz.stato) : ''; };
-  const stOf = (c, f) => { const x = cellOf(c, f.k); if (x.s === 'done') return 'done'; if (x.s === 'blocked') return 'blocked'; const ds = dStato(c, f); if (x.s === 'doing' && (S.disc[discId('s:' + c.id + ':' + f.k)] || {}).parz && ds !== 'revisione') return 'doing'; if (ds === 'revisione') return 'rev'; if (ds === 'modifica') return 'mod'; if (f.k === 'programmato' && num((copOf(c, mkCur()) || {}).n) > 0) return 'doing'; if (f.k === 'approvato' && (apParz(c) || ['doing', 'done'].includes(cellOf(c, 'programmato').s) || num((copOf(c, mkCur()) || {}).n) > 0)) return 'doing'; return x.s === 'doing' || progOf('s:' + c.id + ':' + f.k) ? 'doing' : 'todo'; };
+  const stOf = (c, f) => { const x = cellOf(c, f.k); if (x.s === 'done') return 'done'; if (x.s === 'blocked') return 'blocked'; const ds = dStato(c, f); if (x.s === 'doing' && (S.disc[discId('s:' + c.id + ':' + f.k)] || {}).parz && ds !== 'revisione') return 'doing'; if (ds === 'revisione') return 'rev'; if (x.s === 'todo' && PREV_REV[f.k] && cellOf(c, PREV_REV[f.k]).s === 'done' && attesaRev('s:' + c.id + ':' + PREV_REV[f.k])) return 'rev'; if (ds === 'modifica') return 'mod'; if (f.k === 'programmato' && num((copOf(c, mkCur()) || {}).n) > 0) return 'doing'; if (f.k === 'approvato' && (apParz(c) || ['doing', 'done'].includes(cellOf(c, 'programmato').s) || num((copOf(c, mkCur()) || {}).n) > 0)) return 'doing'; return x.s === 'doing' || progOf('s:' + c.id + ':' + f.k) ? 'doing' : 'todo'; };
   const revDa = (c, f) => { const d = S.disc[discId('s:' + c.id + ':' + f.k)]; return d && d.stato === 'revisione' && d.revisore && member(d.revisore) ? d.revisore : ''; };
   const labOf = (c, f, st) => { const p = f.k === 'approvato' && st !== 'done' ? apParz(c) : null; return p ? 'Approvato ' + num(p.n) + '/' + (num(p.tot) || postOf(c)) : st === 'rev' && revDa(c, f) ? 'Da approvare' : STL[st]; };
-  const STL = { done: 'Fatto', doing: 'In lavorazione', todo: 'Da fare', blocked: 'Bloccato', rev: 'Da rivedere', mod: 'Da sistemare' };
+  const STL = { done: 'Fatto', doing: 'In lavorazione', todo: 'Da fare', blocked: 'Bloccato', rev: 'Da approvare', mod: 'Da sistemare' };
 
   // ---- 1. Dove sono i calendari: una colonna per fase, ogni cliente nella fase in cui si trova adesso ----
   const pipe = h('div', { class: 'pipe', role: 'list', 'aria-label': 'In che fase è ogni calendario' },
@@ -1552,7 +1552,7 @@ function renderSocial() {
   // ---- 3. Mesi successivi ----
   const months = antMonths();
   const antVis = clAll.filter((c) => !c.pausa && (!onlyMine || coinvolto(c) || months.some((mk) => AF.some((f) => antCell(c, mk, f.k).chi.includes(meK)))) && (!qq || str(c.cliente).toLowerCase().includes(qq)));
-  const antSt = (c, mk, f) => { const x = antCell(c, mk, f.k); if (x.s === 'done') return 'done'; const dz = S.disc[discId('a:' + c.id + ':' + mk + ':' + f.k)]; const ds = dz ? str(dz.stato) : ''; if (dz && dz.parz && x.s === 'doing' && ds !== 'revisione') return 'doing'; if (ds === 'revisione') return 'rev'; if (ds === 'modifica') return 'mod'; return x.s === 'doing' || progOf('a:' + c.id + ':' + mk + ':' + f.k) ? 'doing' : x.sess.length ? 'plan' : 'todo'; };
+  const antSt = (c, mk, f) => { const x = antCell(c, mk, f.k); if (x.s === 'done') return 'done'; const dz = S.disc[discId('a:' + c.id + ':' + mk + ':' + f.k)]; const ds = dz ? str(dz.stato) : ''; if (dz && dz.parz && x.s === 'doing' && ds !== 'revisione') return 'doing'; if (ds === 'revisione') return 'rev'; if (x.s === 'todo' && PREV_REV[f.k] && antCell(c, mk, PREV_REV[f.k]).s === 'done' && attesaRev('a:' + c.id + ':' + mk + ':' + PREV_REV[f.k])) return 'rev'; if (ds === 'modifica') return 'mod'; return x.s === 'doing' || progOf('a:' + c.id + ':' + mk + ':' + f.k) ? 'doing' : x.sess.length ? 'plan' : 'todo'; };
   const STLA = { ...STL, plan: 'In programma' };
   const antHdr = h('div', { class: 'an-row an-hdr', 'aria-hidden': 'true' }, h('div', { class: 'sx-cl' }, ''), ...months.map((mk) => {
     const pronti = antVis.filter((c) => AF.every((f) => antCell(c, mk, f.k).s === 'done')).length;
@@ -2136,6 +2136,9 @@ function linkify(text) {
 }
 // ---- Mesi successivi: lavoro fatto in anticipo sui calendari dei prossimi 3 mesi ----
 const AF = [{ k: 'testi', n: 'Calendario editoriale' }, { k: 'revisione', n: 'Revisione testi' }, { k: 'grafica', n: 'Grafica' }];
+// la fase di revisione/controllo è "da approvare" quando il lavoro prima è stato mandato in revisione a chi coordina
+const PREV_REV = { revisione: 'testi', controllo: 'grafica' };
+const attesaRev = (key) => { const d = S.disc[discId(key)]; return !!(d && d.stato === 'revisione' && !(d.revisore && member(d.revisore))); };
 const MESI_IT = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
 const mkNext = (mk, n) => { const [y, m] = mk.split('-').map(Number); const t = (y * 12 + (m - 1)) + n; return Math.floor(t / 12) + '-' + String(t % 12 + 1).padStart(2, '0'); };
 const mkName = (mk) => { const [y, m] = str(mk).split('-').map(Number); return MESI_IT[(m || 1) - 1] + ' ' + y; };
