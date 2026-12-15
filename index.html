@@ -1423,7 +1423,7 @@ function renderWho() {
 }
 
 /* ---------- Social ---------- */
-const cellOf = (c, k) => { const f = (c.fasi && c.fasi[k]) || {}; return { s: ST[f.s] ? f.s : 'todo', chi: arr(f.chi), nota: str(f.nota), stima: num(f.stima), sess: sessOf(f), obj: str(f.obj), desc: str(f.desc) }; };
+const cellOf = (c, k) => { const f = (c.fasi && c.fasi[k]) || {}; return { s: ST[f.s] ? f.s : 'todo', chi: arr(f.chi), nota: str(f.nota), stima: num(f.stima), sess: sessOf(f), obj: str(f.obj), desc: str(f.desc), tit: str(f.tit) }; };
 // Spunta veloce: Camilla segna fatta (o riapre) una tappa di chiunque
 async function tickCell(c, f) {
   const x = cellOf(c, f.k); const fatta = x.s === 'done';
@@ -3864,7 +3864,7 @@ function bkTasks(k) {
     const task = taskS(c, f); if (inRevDa(task.key, k)) return;
     // la programmazione arriva come promemoria nella settimana (7 giorni prima della partenza): qui niente doppione senza data
     if (f.k === 'programmato' && !x.sess.length && x.s !== 'doing' && !sc[f.k]) return;
-    out.push({ key: task.key, kind: 'social', cli: str(c.cliente), cat: catOf(c), t: f.n, ctx: 'Calendario' + (mese ? ' di ' + mese : ''), st: x.s, due: str(sc[f.k]), urg: false, task, others: x.chi.filter((z) => z !== k),
+    out.push({ key: task.key, kind: 'social', cli: str(c.cliente), cat: catOf(c), t: x.tit || f.n, ctx: x.tit ? 'Calendario' : 'Calendario' + (mese ? ' di ' + mese : ''), st: x.s, due: str(sc[f.k]), urg: false, task, others: x.chi.filter((z) => z !== k),
       open: () => { setTab('social'); dlgCell(c, f); },
       done: async () => { if (await save('social/' + c.id, { fasi: { [f.k]: { s: 'done' } }, agg: stamp() })) toast('Fatto: ' + str(c.cliente) + ' · ' + f.n); } });
   }));
