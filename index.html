@@ -3866,6 +3866,8 @@ function bkTasks(k) {
   antTasks().forEach((task) => {
     if (task.done || !task.chi.includes(k) || inRevDa(task.key, k)) return;
     const x = antCell(task.c, task.mk, task.f.k);
+    // i mesi in anticipo vanno in bacheca solo quando hanno giorni e ore (o sono già iniziati): assegnare nella tabella non basta
+    if (!sessOf(x).length && x.s !== 'doing') return;
     out.push({ key: task.key, kind: 'ant', cli: str(task.c.cliente), cat: catOf(task.c), t: task.f.n, ctx: 'In anticipo · calendario di ' + mkName(task.mk), st: x.s === 'doing' ? 'doing' : 'todo', urg: false, task, others: task.chi.filter((z) => z !== k),
       open: () => { setTab('social'); dlgAnt(task.c, task.mk, task.f); },
       done: async () => { if (await saveAnt(task.c, task.mk, task.f.k, { s: 'done' })) toast('Fatto: ' + str(task.c.cliente) + ' · ' + task.f.n + ' di ' + mkName(task.mk)); } });
