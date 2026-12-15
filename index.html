@@ -740,6 +740,7 @@ details.closed-proj summary { cursor: pointer; font-weight: 700; color: var(--mu
 .sx-row.has-prec { grid-template-columns: minmax(170px, 1.4fr) minmax(110px, 1.1fr) repeat(6, minmax(64px, 1fr)) minmax(210px, 2.4fr); min-width: 940px; }
 .sx-prec { display: grid; gap: 3px; padding-right: 6px; border-right: 2px dashed var(--line); }
 .sx-prec .sx-cop { min-height: 30px; font-size: 12px; background: color-mix(in srgb, var(--panel) 85%, var(--line)); }
+.sx-prec .sx-cop { position: relative; font-variant-numeric: tabular-nums; } .sx-prec .sx-cop .cp-dot2 { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); margin: 0; }
 .sx-prec-q { font: inherit; font-size: 11px; text-align: left; border: 1px solid var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 10%, var(--panel)); padding: 3px 6px; cursor: pointer; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sx-hdr .sx-cl { font-size: 11px; color: var(--muted); align-self: end; }
 .sx-ph { display: grid; font-size: 11px; align-content: end; line-height: 1.2; } .sx-ph b { font-weight: 700; } .sx-ph span { color: var(--muted); font-size: 10px; } .sx-ph span.late { color: var(--bad); font-weight: 700; }
