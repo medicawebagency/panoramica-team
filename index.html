@@ -1552,8 +1552,9 @@ function renderSocial() {
         st === 'done' ? null : x.chi.length && (st !== 'todo') ? avs(x.chi, true) : st === 'plan' ? h('span', { class: 'sx-lab' }, '📅') : null);
     }))));
   const antSec = h('section', { class: 'an-sec' },
-    h('h3', { class: 'sx-t' }, 'Mesi successivi'),
-    h('p', { class: 'meta', style: 'margin:0 0 8px' }, 'Il lavoro fatto in anticipo sui prossimi 3 mesi. Tocca una tappa per assegnarla, metterla in bacheca con giorni e ore o segnarla fatta: quando il calendario passa a quel mese, risulta già fatta.'),
+    h('div', { style: 'display:flex; align-items:center; gap:10px; flex-wrap:wrap' }, h('h3', { class: 'sx-t', style: 'margin-right:auto' }, 'Mesi successivi'),
+      canTick ? h('button', { type: 'button', class: 'btn sm' + (S.sTick ? ' primary' : ''), 'aria-pressed': String(!!S.sTick), title: 'Clicca le tappe per segnarle fatte (o rimetterle da fare)', onclick: () => { S.sTick = !S.sTick; renderSocial(); } }, S.sTick ? '✓ Spunta veloce attiva: premi per finire' : '✓ Spunta veloce: avanza cliccando') : null),
+    h('p', { class: 'meta', style: 'margin:0 0 8px' }, S.sTick ? 'Spunta veloce attiva: clicca una tappa per segnarla fatta, riclicca per rimetterla da fare. Così vai avanti con le fasi senza aprire niente.' : 'Il lavoro fatto in anticipo sui prossimi 3 mesi. Tocca una tappa per assegnarla, metterla in bacheca con giorni e ore o segnarla fatta. Per andare avanti più veloce, usa «✓ Spunta veloce» e clicca le tappe.'),
     h('div', { class: 'sx-grid' }, antHdr, ...antVis.map(antRow)));
   // ---- 4. Storie del mese: chi le deve avere per forza e chi solo se c'è tempo ----
   const stoMk = mkCur();
