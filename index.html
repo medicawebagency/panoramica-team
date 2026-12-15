@@ -737,6 +737,10 @@ details.closed-proj summary { cursor: pointer; font-weight: 700; color: var(--mu
 .sx-grid { gap: 3px; }
 .sx-row.dim { opacity: .45; }
 .sx-hdr { position: sticky; top: 0; z-index: 1; background: var(--panel); padding-bottom: 2px; }
+.sx-row.has-prec { grid-template-columns: minmax(170px, 1.4fr) minmax(110px, 1.1fr) repeat(6, minmax(64px, 1fr)) minmax(210px, 2.4fr); min-width: 940px; }
+.sx-prec { display: grid; gap: 3px; padding-right: 6px; border-right: 2px dashed var(--line); }
+.sx-prec .sx-cop { min-height: 30px; font-size: 12px; background: color-mix(in srgb, var(--panel) 85%, var(--line)); }
+.sx-prec-q { font: inherit; font-size: 11px; text-align: left; border: 1px solid var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 10%, var(--panel)); padding: 3px 6px; cursor: pointer; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sx-hdr .sx-cl { font-size: 11px; color: var(--muted); align-self: end; }
 .sx-ph { display: grid; font-size: 11px; align-content: end; line-height: 1.2; } .sx-ph b { font-weight: 700; } .sx-ph span { color: var(--muted); font-size: 10px; } .sx-ph span.late { color: var(--bad); font-weight: 700; }
 .sx-clb { display: flex; align-items: baseline; gap: 6px; text-align: left; font: inherit; background: none; border: 0; padding: 2px 4px; cursor: pointer; color: var(--ink); min-width: 0; }
@@ -1469,7 +1473,9 @@ function renderSocial() {
   q.addEventListener('input', () => { S.sQ = q.value; const pos = q.selectionStart; renderSocial(); const n = $('sx-q'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } });
   const canTick = planner() && !ro();
   const tickBtn = canTick ? h('button', { type: 'button', class: 'btn sm' + (S.sTick ? ' primary' : ''), 'aria-pressed': String(!!S.sTick), title: 'Clicca le tappe per segnarle fatte (o rimetterle da fare), anche se sono di altre persone', onclick: () => { S.sTick = !S.sTick; renderSocial(); } }, S.sTick ? '✓ Spunta veloce attiva: clicca le tappe' : '✓ Spunta veloce') : null;
-  $('s-bar').replaceChildren(q, sortSel, tickBtn,
+  const nxtMk = mkNext(mkCur(), 1);
+  const passaBtn = canTick && S.social.some((c) => { const ad = (S.ant || {})[antId(c.id, nxtMk)]; return ad && Object.values(ad.fasi || {}).some((a) => a && a.s === 'done'); }) ? h('button', { type: 'button', class: 'btn sm primary', title: 'La tabella passa al mese nuovo; quello che resta del mese attuale resta come promemoria', onclick: () => dlgPassa(nxtMk) }, '➡ Passa a ' + mkName(nxtMk).replace(/^./, (z) => z.toUpperCase())) : null;
+  $('s-bar').replaceChildren(q, sortSel, tickBtn, passaBtn,
     h('label', { class: 'sx-tog', for: 'sx-mine', style: 'margin-left:auto' }, mineBox, meK ? 'Solo i clienti di ' + (S.who ? (member(S.who) || {}).nome : 'cui mi occupo') + ' (' + nMine + ')' : 'Solo i miei clienti'),
     h('label', { class: 'sx-tog', for: 'sx-hide' }, hideBox, 'Nascondi i completati' + (nDone ? ' (' + nDone + ')' : '')));
   const onlyMine = !!S.sMine && !!meK;
@@ -1503,7 +1509,13 @@ function renderSocial() {
     }));
 
   // ---- 2. Ogni cliente: una barra a tappe, la tappa attuale messa in evidenza ----
-  const hdr = h('div', { class: 'sx-row sx-hdr', 'aria-hidden': 'true' }, h('div', { class: 'sx-cl' }, listVis.length + (listVis.length === 1 ? ' cliente' : ' clienti')), ...FS.map((f, i) => {
+  const precMk = str(S.cfg && S.cfg.prec); const hasPrec = !!precMk && precMk !== mkCur() && today().slice(0, 7) <= mkNext(precMk, 1);
+  const precN = hasPrec ? mkName(precMk).split(' ')[0].replace(/^./, (z) => z.toUpperCase()) : '';
+  const precCell = (c) => { const cx = copOf(c, precMk); const tot = postOf(c); const cq = S.req.find((r) => str(r.prec) === precMk && str(r.cli) === c.id && !['fatta', 'chiusa'].includes(str(r.stato)));
+    return h('div', { class: 'sx-prec' + (cq ? ' aperto' : '') },
+      h('button', { type: 'button', class: 'sx-cop' + (cx ? '' : ' vuota') + (cx && num(cx.n) >= tot ? ' tutto' : ''), title: precN + ': post programmati e fino a quando', 'aria-label': str(c.cliente) + ', ' + precN + ': ' + (cx ? num(cx.n) + ' di ' + tot + (cx.d ? ', fino al ' + fmtDay(cx.d) : '') : 'niente programmato'), onclick: () => dlgCop(c, precMk) }, cx ? num(cx.n) + '/' + tot + (cx.d ? ' · ' + fmtDate(cx.d) : '') : '—'),
+      cq ? h('button', { type: 'button', class: 'sx-prec-q', title: str(cq.desc), onclick: () => dlgReq(cq) }, '📌 ' + str(cq.t).replace(/^Chiudere \S+: /, '')) : null); };
+  const hdr = h('div', { class: 'sx-row sx-hdr' + (hasPrec ? ' has-prec' : ''), 'aria-hidden': 'true' }, h('div', { class: 'sx-cl' }, listVis.length + (listVis.length === 1 ? ' cliente' : ' clienti')), hasPrec ? h('div', { class: 'sx-ph' }, h('b', null, precN), h('span', null, 'programmati · fino al')) : null, ...FS.map((f, i) => {
     const d = vis.filter((c) => cellOf(c, f.k).s === 'done').length; const sd = str(sc[f.k]); const late = sd && daysTo(sd) < 0 && d < vis.length;
     if (f.k === 'programmato') return h('div', { class: 'sx-ph' }, h('b', null, f.n), h('span', { class: 'sx-prog3h' }, h('i', null, d + '/' + vis.length), h('i', null, 'Programmati'), h('i', null, 'Fino al')));
     return h('div', { class: 'sx-ph' }, h('b', null, f.n), h('span', { class: late ? 'late' : '' }, d + '/' + vis.length + (sd ? ' · entro ' + fmtDate(sd) : '')));
@@ -1531,7 +1543,7 @@ function renderSocial() {
       steps[pi] = h('div', { class: 'sx-prog3' }, steps[pi],
         h('button', { type: 'button', class: 'sx-cop' + (cx ? '' : ' vuota') + (cx && num(cx.n) >= tot ? ' tutto' : ''), title: 'Post programmati', 'aria-label': str(c.cliente) + ', post programmati: ' + (cx ? num(cx.n) + ' di ' + tot : 'nessuno'), onclick: () => dlgCop(c, mkCur()) }, cx ? num(cx.n) + '/' + tot : '—'),
         h('button', { type: 'button', class: 'sx-cop' + (cx ? '' : ' vuota') + (cs.avv && cs.e ? ' avv' : ''), title: 'Coperti fino al: ' + cs.txt, 'aria-label': str(c.cliente) + ', coperti fino al: ' + (cs.e ? fmtDay(cs.e) : 'non ancora programmato'), onclick: () => dlgCop(c, mkCur()) }, cs.avv && cs.e ? h('i', { class: 'cp-dot2', 'aria-hidden': 'true' }) : null, cs.e ? fmtDate(cs.e) : '—')); } }
-    return h('div', { class: 'sx-row' + (finito ? ' finito' : '') + (S.who && !FS.some((f) => cellOf(c, f.k).chi.includes(S.who)) ? ' dim' : '') }, info, ...steps);
+    return h('div', { class: 'sx-row' + (hasPrec ? ' has-prec' : '') + (finito ? ' finito' : '') + (S.who && !FS.some((f) => cellOf(c, f.k).chi.includes(S.who)) ? ' dim' : '') }, info, hasPrec ? precCell(c) : null, ...steps);
   };
   const legend = h('div', { class: 'sx-leg' }, ...['todo', 'doing', 'rev', 'mod', 'blocked', 'done'].map((k) => h('span', null, h('i', { class: 'sx-sw ' + k }), STL[k])), h('span', null, h('i', { class: 'sx-sw cur' }), 'Fase attuale'));
   const pausedBox = paused.length ? h('details', { class: 'sx-paused' }, h('summary', null, 'Clienti in pausa (' + paused.length + ')'), h('div', { class: 'btn-row', style: 'margin-top:8px' }, paused.map((c) => h('button', { class: 'btn sm', type: 'button', onclick: () => dlgClient(c) }, str(c.cliente))))) : null;
@@ -1668,6 +1680,56 @@ function dlgClient(c) {
   openDlg(isNew ? 'Aggiungi cliente' : str(c.cliente), isNew ? 'Entra nel calendario con tutte le fasi da fare.' : byLine(c.agg), body, foot);
 }
 
+// ---- Passaggio al mese nuovo: le fasi fatte in anticipo vanno al loro posto, quello che resta del mese vecchio diventa un'attività ----
+const codaAperte = (c) => FS.filter((f) => cellOf(c, f.k).s !== 'done');
+const codaDi = (c) => { const a = codaAperte(c); return a.length && a.length < FS.length ? a : []; };
+async function nuovoMeseApply(nmk, prevMk) {
+  let nAnt = 0, nCoda = 0;
+  for (const c of S.social) {
+    // 1) quello che resta aperto del mese che si chiude: un'attività per cliente, a chi ha la prima fase aperta
+    const aperte = c.pausa || !prevMk ? [] : codaDi(c);
+    if (aperte.length) {
+      const f0 = aperte[0]; const x0 = cellOf(c, f0.k);
+      const chi = x0.chi.length ? x0.chi : (f0.k === 'programmato' && copChi(c) ? [copChi(c)] : []);
+      const cx = copOf(c, prevMk); const mN = mkName(prevMk).split(' ')[0];
+      const desc = 'Da chiudere del calendario di ' + mkName(prevMk) + ': ' + aperte.map((f) => f.n + (cellOf(c, f.k).chi.length ? ' (' + cellOf(c, f.k).chi.map((k) => (member(k) || {}).nome).join(', ') + ')' : '')).join(' → ') + '.'
+        + (cx ? '\nProgrammati ' + num(cx.n) + ' di ' + postOf(c) + (cx.d ? ', fino al ' + fmtDay(cx.d) : '') + '.' : '') + (x0.nota ? '\nNota: ' + x0.nota : '');
+      if (await save('richieste/coda-' + c.id + '-' + prevMk, { at: new Date().toISOString(), chi, cli: c.id, cliN: str(c.cliente), t: 'Chiudere ' + mN + ': ' + f0.n.toLowerCase() + (aperte.length > 1 ? ' e fasi successive' : ''), desc, obj: 'Calendario di ' + mkName(prevMk) + ' chiuso.', due: '', mese: prevMk, prec: prevMk, link: [], sess: sessOf(x0).filter((z) => !z.ok), stato: x0.s === 'doing' ? 'lavoro' : 'nuova', stima: num(x0.stima) || 1, tipo: 'altro', urg: urgKey('s:' + c.id + ':' + f0.k), agg: stamp() }, 'set')) nCoda++;
+    }
+    // 2) il mese nuovo: le fasi fatte o iniziate in anticipo vanno al loro posto
+    const ad = nmk ? (S.ant || {})[antId(c.id, nmk)] : null; const af = (ad && ad.fasi) || {};
+    const fasi = {};
+    for (const f of FS) {
+      const a = af[f.k];
+      if (a && (a.s === 'done' || a.s === 'doing' || sessOf(a).length)) {
+        nAnt++;
+        fasi[f.k] = { s: a.s === 'done' ? 'done' : a.s === 'doing' ? 'doing' : 'todo', chi: Array.isArray(a.chi) && a.chi.length ? a.chi : cellOf(c, f.k).chi, nota: a.s === 'done' ? 'Fatto in anticipo' : 'Iniziato in anticipo', stima: num(a.stima) || cellOf(c, f.k).stima, sess: sessOf(a), obj: str(a.obj), desc: str(a.desc), parz: null };
+        const oldK = 'a:' + c.id + ':' + nmk + ':' + f.k; const ad2 = S.disc[discId(oldK)];
+        if (ad2) { const nk = 's:' + c.id + ':' + f.k; await save('discussioni/' + discId(nk), { ...ad2, key: nk, agg: stamp() }, 'set');
+          // la vecchia resta come archivio, ma non conta più tra revisioni e cose da sistemare
+          await save('discussioni/' + discId(oldK), { stato: 'spostato', revisore: '', agg: stamp() }); }
+      } else fasi[f.k] = { s: 'todo', chi: cellOf(c, f.k).chi, nota: '', stima: cellOf(c, f.k).stima, sess: [], obj: '', desc: '', parz: null };
+    }
+    await save('social/' + c.id, { fasi, nota: '', agg: stamp() });
+  }
+  toast('Nuovo mese pronto' + (nAnt ? ': ' + nAnt + ' fasi fatte in anticipo sono già al loro posto' : '') + (nCoda ? '. ' + nCoda + ' calendari del mese prima hanno ancora qualcosa da chiudere: sono nelle bacheche' : ''));
+}
+function dlgPassa(nmk) {
+  const prev = mkCur(); const pN = mkName(prev); const nN = mkName(nmk).replace(/^./, (z) => z.toUpperCase());
+  const coda = S.social.filter((c) => !c.pausa).map((c) => ({ c, a: codaDi(c) })).filter((z) => z.a.length);
+  const nAnt = S.social.reduce((n, c) => { const ad = (S.ant || {})[antId(c.id, nmk)]; const af = (ad && ad.fasi) || {}; return n + FS.filter((f) => af[f.k] && (af[f.k].s === 'done' || af[f.k].s === 'doing' || sessOf(af[f.k]).length)).length; }, 0);
+  openDlg('Passa a ' + nN, 'La tabella diventa ' + nN + '. ' + pN.replace(/^./, (z) => z.toUpperCase()) + ' resta come promemoria in una colonna a sé.', [
+    h('p', { style: 'margin:0' }, '✅ ' + nAnt + ' fasi di ' + nN + ' già fatte o iniziate in anticipo vanno al loro posto nella tabella.'),
+    h('p', { style: 'margin:0' }, '📌 Per ogni cliente resta la colonna «' + pN.split(' ')[0] + '» con i post programmati e fino a quando.'),
+    coda.length ? h('div', null, h('p', { style: 'margin:0 0 4px' }, '🗂 Ancora da chiudere di ' + pN + ' (diventano attività nella bacheca di chi le ha):'),
+      h('ul', { style: 'margin:0; padding-left:18px' }, coda.map(({ c, a }) => h('li', null, h('b', null, str(c.cliente)), ': ' + a.map((f) => f.n).join(' → ') + (cellOf(c, a[0].k).chi.length ? ' · ' + cellOf(c, a[0].k).chi.map((k) => (member(k) || {}).nome).join(', ') : ''))))) : h('p', { style: 'margin:0' }, '🎉 Di ' + pN + ' non resta niente da chiudere.'),
+    h('p', { class: 'meta', style: 'margin:0' }, 'Le scadenze delle colonne ripartono vuote: le metti per ' + nN + ' da «Mese e scadenze».')],
+    [h('button', { class: 'btn', type: 'button', onclick: closeDlg }, 'Annulla'), h('button', { class: 'btn primary', type: 'button', onclick: async (e) => {
+      e.target.disabled = true; e.target.textContent = 'Sto passando a ' + nN + '…';
+      if (await save('config/social', { mese: nN, scadenze: {}, prec: prev, agg: stamp() }, 'upsert')) { await nuovoMeseApply(nmk, prev); }
+      closeDlg(); render();
+    } }, '➡ Passa a ' + nN)]);
+}
 function dlgMese() {
   const cfg = S.cfg || {};
   const sc = Object.assign({}, cfg.scadenze || {});
@@ -1678,24 +1740,10 @@ function dlgMese() {
     h('label', { for: 'mese-reset', style: 'display:flex;gap:8px;align-items:flex-start;font-size:13px' }, reset, h('span', null, h('b', null, 'Inizia un nuovo mese: '), 'rimetti tutte le caselle su "Da fare" e cancella le note. Le persone assegnate restano.'))];
   const foot = ro() ? [h('span'), h('button', { class: 'btn', type: 'button', onclick: closeDlg }, 'Chiudi')] : [h('span'), h('div', { class: 'btn-row' }, h('button', { class: 'btn', type: 'button', onclick: closeDlg }, 'Annulla'), h('button', { class: 'btn primary', type: 'button', onclick: async () => {
     closeDlg();
-    const ok = await save('config/social', { mese: mi.value.trim(), scadenze: sc, agg: stamp() }, 'set');
+    const prevMk = mkCur();
+    const ok = await save('config/social', { mese: mi.value.trim(), scadenze: sc, ...(reset.checked ? { prec: prevMk } : (S.cfg && S.cfg.prec ? { prec: S.cfg.prec } : {})), agg: stamp() }, 'set');
     if (ok && reset.checked) {
-      const nmk = mkFromText(mi.value); let nAnt = 0;
-      for (const c of S.social) {
-        const ad = nmk ? (S.ant || {})[antId(c.id, nmk)] : null; const af = (ad && ad.fasi) || {};
-        const fasi = {}; FS.forEach((f) => {
-          const a = af[f.k];
-          if (a && (a.s === 'done' || a.s === 'doing' || sessOf(a).length)) {
-            nAnt++;
-            fasi[f.k] = { s: a.s === 'done' ? 'done' : a.s === 'doing' ? 'doing' : 'todo', chi: Array.isArray(a.chi) && a.chi.length ? a.chi : cellOf(c, f.k).chi, nota: a.s === 'done' ? 'Fatto in anticipo' : 'Iniziato in anticipo', stima: num(a.stima) || cellOf(c, f.k).stima, sess: sessOf(a), obj: str(a.obj), desc: str(a.desc) };
-            const ad2 = S.disc[discId('a:' + c.id + ':' + nmk + ':' + f.k)];
-            if (ad2) { const nk = 's:' + c.id + ':' + f.k; save('discussioni/' + discId(nk), { ...ad2, key: nk, agg: stamp() }, 'set'); }
-          } else fasi[f.k] = { s: 'todo', chi: cellOf(c, f.k).chi, nota: '', stima: cellOf(c, f.k).stima, sess: [], obj: '', desc: '' };
-        });
-        await save('social/' + c.id, { fasi, nota: '', agg: stamp() });
-      }
-      if (nAnt) toast('Nuovo mese pronto: ' + nAnt + ' fasi fatte o iniziate in anticipo sono già al loro posto');
-      toast('Nuovo mese pronto');
+      await nuovoMeseApply(mkFromText(mi.value), prevMk);
     } else if (ok) toast('Salvato');
   } }, 'Salva'))];
   openDlg('Mese e scadenze', 'Le scadenze compaiono sopra ogni colonna e diventano rosse se superate.', body, foot);
