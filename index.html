@@ -5304,7 +5304,7 @@ function renderBacheca() {
     } else if (capo) wkShown = true; else wkEl = $('bk-body').querySelector('.wk-sec');
   }
   if (!wkShown) {
-  $('bk-body').replaceChildren(...[shBanner(), m.admin ? vistaSw() : null, tbar, prog, vant, tools, urgSec, (m.admin && rvSplit) || rvQSec, bkModSec(m, 'mie'), lavSec, mandSec,
+  $('bk-body').replaceChildren(...[shBanner(), m.admin ? vistaSw() : null, tbar, prog, vant, tools, urgSec, (!m.admin && daSist.length ? revSec('bk-s-sist-oggi', '✏️ Da sistemare: da fare oggi', 'modifiche e richieste che ti sono tornate indietro: quando hai finito, rimandale in revisione', daSist, 'fix', 'fix') : null), (m.admin && rvSplit) || rvQSec, bkModSec(m, 'mie'), lavSec, mandSec,
     bkMessaggio(m),
         weekend && buffer && B.late.length ? section('bk-s-buffer', 'Buffer del weekend', 'cose rimaste aperte in settimana: recuperale se puoi, il resto torna lunedì', B.late, { ordKey: 'buffer-' + td, why: true }, 'buffer') : null,
     weekend && buffer && B.late.length && !B.oggi.length ? null : section('bk-s-oggi', 'Oggi', cap1(longDay(td)) + (venerdi ? ' · quello che non chiudi oggi passa nel buffer del weekend' : '') + (!weekend && B.late.length ? ' · ' + B.late.length + (B.late.length === 1 ? ' slittata dai giorni scorsi' : ' slittate dai giorni scorsi') : ''), oggiList, { ordKey: td, imp: impOn(m.k, td), empty: isWork(td) ? (fattiN ? 'Tutto fatto per oggi! Qui sotto trovi le attività bonus, se ti va di portarti avanti.' : 'Niente pianificato per oggi: qui sotto trovi le attività bonus.') : 'Oggi è libero. Goditelo!' }, 'today'),
