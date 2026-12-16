@@ -2614,6 +2614,7 @@ function rvEdit(t, m0) {
   const tOss = ta(r0.oss, 'Cosa funziona, cosa non funziona e perché', 8);
   const tNuova = ta(r0.nuova, 'La versione che consigli', 14);
   const tPer = ta(r0.perche, 'Facoltativo: in due righe, cosa cambia rispetto all\'originale', 3);
+  const pk = imgPicker(m0 ? m0.img : []); pk.attach(tOss); pk.attach(tNuova);
   const tags = new Set(m0 ? arr(m0.tag) : rvAutori(t, me));
   const tagRow = h('div', { class: 'disc-tags', role: 'group', 'aria-label': 'Chi deve leggerla' }, h('span', { class: 'meta' }, 'Chi deve leggerla:'), S.team.filter((x) => x.k !== me.k).map((x) => {
     const b = h('button', { type: 'button', class: 'tag-chip', 'aria-pressed': String(tags.has(x.k)), onclick: () => { tags.has(x.k) ? tags.delete(x.k) : tags.add(x.k); b.setAttribute('aria-pressed', String(tags.has(x.k))); } }, '@' + x.nome);
@@ -2624,22 +2625,26 @@ function rvEdit(t, m0) {
   rvLayer(m0 ? 'Modifica la revisione' : '📝 Scrivi una revisione', str(t.cli) + ' · ' + str(t.t), [
     lab('Di quale contenuto parli', inp),
     lab('Osservazioni', tOss),
+    h('div', { class: 'rv-lab' }, h('span', { class: 'fld' }, 'Screen e immagini'), h('span', { class: 'meta' }, 'Copia uno screen e incollalo (Ctrl+V) nelle osservazioni, oppure sceglilo da qui.'), pk.strip, h('div', null, pk.fin, pk.btn)),
     h('div', { class: 'rv-cols' }, lab('Versione originale', tOrig), lab('Versione consigliata', tNuova)),
     lab('Perché questa versione', tPer),
     tagRow
   ].concat(!m0 && rvCanClose(t) ? [rvEsitoPick(t, (v) => { esito = v; })] : []), [h('button', { class: 'btn', type: 'button', onclick: rvClose }, 'Annulla'), !m0 && rvCanClose(t) ? h('button', { class: 'btn', type: 'button', title: 'Hai finito di rivedere tutto: il lavoro esce dalle tue cose da rivedere', onclick: () => invia(true) }, '✓ Invia e chiudi la revisione') : null, h('button', { class: 'btn primary', type: 'button', title: 'Il lavoro resta tra le tue cose da rivedere: puoi continuare con gli altri post', onclick: () => invia(false) }, m0 ? 'Salva' : rvCanClose(t) ? 'Invia (continuo a rivedere)' : 'Invia la revisione')]);
   async function invia(chiudi) {
     const rv = { titolo: inp.value.trim(), orig: tOrig.value.trim(), oss: tOss.value.trim(), nuova: tNuova.value.trim(), perche: tPer.value.trim() };
-    if (!rv.oss && !rv.nuova) { tOss.focus(); toast('Scrivi almeno le osservazioni o la nuova versione'); return; }
+    if (pk.busy()) { toast('Aspetta un attimo: sto ancora caricando l\'immagine'); return; }
+    const imgs = pk.list();
+    if (!rv.oss && !rv.nuova && !imgs.length) { tOss.focus(); toast('Scrivi almeno le osservazioni o la nuova versione, o incolla uno screen'); return; }
     const tag = [...tags].filter((k) => member(k));
     const summary = 'Revisione' + (rv.titolo ? ': ' + rv.titolo : '');
     if (m0) {
       const cur = S.disc[discId(t.key)] || {};
-      const msg = arr(cur.msg).map((z) => z.id === m0.id ? { ...z, t: summary, rv: { ...rv, modAt: new Date().toISOString() }, tag } : z);
+      const msg = arr(cur.msg).map((z) => z.id === m0.id ? { ...z, t: summary, rv: { ...rv, modAt: new Date().toISOString() }, tag, img: imgs } : z);
       await discSave(t, { msg });
       rvClose(); toast('Revisione aggiornata'); rvView(t, m0.id);
     } else {
-      await discSave(t, {}, tag.length ? { tipo: 'revisione', t: summary, rv, tag } : { tipo: 'revisione', t: summary, rv });
+      const im = imgs.length ? { img: imgs } : {};
+      await discSave(t, {}, tag.length ? { tipo: 'revisione', t: summary, rv, tag, ...im } : { tipo: 'revisione', t: summary, rv, ...im });
       rvClose();
       if (tag.length) notifyTag(tag, summary + (rv.oss ? ' — ' + rv.oss.slice(0, 200) : ''), t);
       if (chiudi) await rvChiudi(t, esito);
@@ -2654,6 +2659,7 @@ function rvFull(t) {
   const d = S.disc[discId(t.key)] || {};
   const ta = (ph, rows) => h('textarea', { class: 'disc-ta rv-ta', rows: String(rows || 6), placeholder: ph });
   const gen = ta('Il giudizio sul calendario nel suo insieme: cosa funziona, cosa manca, la direzione da seguire', 6);
+  const pkG = imgPicker(); pkG.attach(gen);
   const crit = {}; const critRow = h('div', { class: 'rvf-crit' }, RV_CRIT.map(([k, n]) => {
     crit[k] = '';
     const mk = (v, lab) => { const b = h('button', { type: 'button', class: 'rvf-c', 'aria-pressed': 'false', onclick: () => { crit[k] = crit[k] === v ? '' : v; [...b.parentNode.children].forEach((x) => x.setAttribute && x.setAttribute('aria-pressed', String(x === b && crit[k] === v))); } }, lab); return b; };
@@ -2662,9 +2668,10 @@ function rvFull(t) {
   const posts = []; const postsBox = h('div', { class: 'rvf-posts' });
   const addPost = () => {
     const n = posts.length + 1;
-    const p = { ti: h('input', { type: 'text', class: 'disc-in', placeholder: 'Es. Post ' + n + ' · titolo del contenuto' }), oss: ta('Osservazioni su questo post', 4), orig: ta('Versione originale (facoltativo)', 6), nuova: ta('Versione consigliata (facoltativo)', 6) };
+    const p = { ti: h('input', { type: 'text', class: 'disc-in', placeholder: 'Es. Post ' + n + ' · titolo del contenuto' }), oss: ta('Osservazioni su questo post (puoi incollare uno screen con Ctrl+V)', 4), orig: ta('Versione originale (facoltativo)', 6), nuova: ta('Versione consigliata (facoltativo)', 6), pk: imgPicker() };
+    p.pk.attach(p.oss);
     posts.push(p);
-    postsBox.append(h('div', { class: 'rvf-post' }, h('div', { class: 'rvf-ph' }, h('b', null, 'Post ' + n), p.ti), p.oss, h('div', { class: 'rv-cols' }, p.orig, p.nuova)));
+    postsBox.append(h('div', { class: 'rvf-post' }, h('div', { class: 'rvf-ph' }, h('b', null, 'Post ' + n), p.ti), p.oss, h('div', { style: 'display:flex; gap:8px; align-items:center; flex-wrap:wrap' }, p.pk.strip, p.pk.fin, p.pk.btn), h('div', { class: 'rv-cols' }, p.orig, p.nuova)));
     try { p.ti.focus(); } catch (e) { /* niente */ }
   };
   addPost();
@@ -2677,6 +2684,7 @@ function rvFull(t) {
   const lab = (x, el, hint) => h('label', { class: 'rv-lab' }, h('span', { class: 'fld' }, x), hint ? h('span', { class: 'meta' }, hint) : null, el);
   rvLayer('📋 Revisione completa', str(t.cli) + ' · ' + str(t.t), [
     lab('Giudizio generale', gen),
+    h('div', { style: 'display:flex; gap:8px; align-items:center; flex-wrap:wrap' }, pkG.strip, pkG.fin, pkG.btn, h('span', { class: 'meta' }, 'Screen: incollali con Ctrl+V nel giudizio o in ogni post')),
     h('div', { class: 'rv-lab' }, h('span', { class: 'fld' }, 'Controllo veloce'), critRow),
     h('div', { class: 'rv-lab' }, h('span', { class: 'fld' }, 'Post per post'), h('span', { class: 'meta' }, 'Compila solo i post su cui hai qualcosa da dire.'), postsBox, h('button', { class: 'btn sm', type: 'button', onclick: addPost }, '+ Aggiungi un altro post')),
     tagRow,
@@ -2685,12 +2693,14 @@ function rvFull(t) {
   async function invia() {
     const g = gen.value.trim();
     const cr = RV_CRIT.filter(([k]) => crit[k]).map(([k, n]) => (crit[k] === 'ok' ? '✓ ' : '✗ ') + n);
-    const pp = posts.map((p) => ({ titolo: p.ti.value.trim(), oss: p.oss.value.trim(), orig: p.orig.value.trim(), nuova: p.nuova.value.trim() })).filter((x) => x.oss || x.nuova);
-    if (!g && !pp.length && !cr.length) { gen.focus(); toast('Scrivi almeno il giudizio generale o le note su un post'); return; }
+    if (pkG.busy() || posts.some((p) => p.pk.busy())) { toast('Aspetta un attimo: sto ancora caricando le immagini'); return; }
+    const pp = posts.map((p) => ({ titolo: p.ti.value.trim(), oss: p.oss.value.trim(), orig: p.orig.value.trim(), nuova: p.nuova.value.trim(), img: p.pk.list() })).filter((x) => x.oss || x.nuova || x.img.length);
+    const allImg = [...pkG.list(), ...pp.flatMap((x) => x.img)];
+    if (!g && !pp.length && !cr.length && !allImg.length) { gen.focus(); toast('Scrivi almeno il giudizio generale o le note su un post'); return; }
     const tag = [...tags].filter((k) => member(k));
     const testoGen = [g, cr.length ? 'Controllo veloce:\n' + cr.join('\n') : ''].filter(Boolean).join('\n\n');
     const titRv = str(t.t) || 'Revisione completa';
-    await discSave(t, {}, { tipo: 'revisione', t: 'Revisione: ' + titRv + (pp.length ? ' (' + pp.length + ' post)' : ''), rv: { titolo: titRv, oss: testoGen, orig: '', nuova: '', perche: '', posts: pp.map((x) => ({ ...x, perche: '' })) }, tag });
+    await discSave(t, {}, { tipo: 'revisione', t: 'Revisione: ' + titRv + (pp.length ? ' (' + pp.length + ' post)' : ''), rv: { titolo: titRv, oss: testoGen, orig: '', nuova: '', perche: '', posts: pp.map((x) => ({ ...x, perche: '' })) }, tag, ...(allImg.length ? { img: allImg } : {}) });
     rvClose();
     if (tag.length) notifyTag(tag, 'Revisione completa di ' + str(t.cli) + (g ? ' — ' + g.slice(0, 200) : ''), t);
     if (esito === 'aperta') { toast('Revisione inviata: resta tra le tue cose da rivedere'); return; }
