@@ -1630,7 +1630,10 @@ function dlgCell(c, f) {
   const body = [
     guidaBox(c, f),
     f.k === 'programmato' ? (() => { const cx = copOf(c, mkCur()); const cs = copStato(c); return h('div', { class: 'parz-box' }, cx ? h('b', null, '📆 ' + num(cx.n) + ' di ' + postOf(c) + ' post programmati · coperti fino al ' + fmtDay(cx.d) + ' (' + cs.txt + ')') : h('span', { class: 'meta' }, 'Quanti post sono programmati e fino a quando?'), !ro() ? h('button', { class: 'btn sm', type: 'button', onclick: () => { closeDlg(); dlgCop(c, mkCur()); } }, cx ? 'Aggiorna' : '📆 Segna i programmati') : null); })() : null,
-    (f.k === 'approvazione' || f.k === 'approvato') && !ro() && cellOf(c, 'approvato').s !== 'done' ? h('div', { class: 'parz-box' }, apParz(c) ? h('b', null, parzTxt(c)) : h('span', { class: 'meta' }, 'Il cliente ha approvato solo una parte dei post?'), h('button', { class: 'btn sm', type: 'button', onclick: () => { closeDlg(); dlgParz(c); } }, apParz(c) ? 'Cambia' : '✅ Approvato in parte')) : null,
+    // In approvazione = mandare il calendario al cliente: si chiude quando è stato inviato. Se il cliente approva tutto o una parte si dice nel passo dopo (Approvato)
+    f.k === 'approvazione' && !ro() ? h('div', { class: 'parz-box' }, cellOf(c, 'approvazione').s === 'done' ? h('b', null, '📤 Calendario inviato al cliente') : h('span', { class: 'meta' }, 'Il compito è mandare il calendario al cliente: quando l\'hai inviato, segnalo qui. L\'esito (approvato tutto o in parte) lo segni nel passo dopo, «Approvato».'),
+      cellOf(c, 'approvazione').s === 'done' ? null : h('button', { class: 'btn sm primary', type: 'button', onclick: async () => { closeDlg(); await tickCell(c, f); } }, '📤 Inviato al cliente')) : null,
+    f.k === 'approvato' && !ro() && cellOf(c, 'approvato').s !== 'done' ? h('div', { class: 'parz-box' }, apParz(c) ? h('b', null, parzTxt(c)) : h('span', { class: 'meta' }, 'Il cliente ha approvato solo una parte dei post?'), h('button', { class: 'btn sm', type: 'button', onclick: () => { closeDlg(); dlgParz(c); } }, apParz(c) ? 'Cambia' : '✅ Approvato in parte')) : null,
     discBox(taskS(c, f)),
     field('Stato', segPick(ST, s, (v) => { s = v; })),
     field('Chi se ne occupa', teamPick(chi, (v) => { chi = v; }), 'Puoi scegliere più persone per lavorare in coppia.'),
@@ -3865,7 +3868,7 @@ function bkTasks(k) {
     const task = taskS(c, f); if (inRevDa(task.key, k)) return;
     // la programmazione arriva come promemoria nella settimana (7 giorni prima della partenza): qui niente doppione senza data
     if (f.k === 'programmato' && !x.sess.length && x.s !== 'doing' && !sc[f.k]) return;
-    out.push({ key: task.key, kind: 'social', cli: str(c.cliente), cat: catOf(c), t: x.tit || f.n, ctx: x.tit ? 'Calendario' : 'Calendario' + (mese ? ' di ' + mese : ''), st: x.s, due: str(sc[f.k]), urg: false, task, others: x.chi.filter((z) => z !== k),
+    out.push({ key: task.key, kind: 'social', cli: str(c.cliente), cat: catOf(c), t: x.tit || (f.k === 'approvazione' ? 'Mandare il calendario al cliente' : f.n), ctx: x.tit ? 'Calendario' : 'Calendario' + (mese ? ' di ' + mese : ''), st: x.s, due: str(sc[f.k]), urg: false, task, others: x.chi.filter((z) => z !== k),
       open: () => { setTab('social'); dlgCell(c, f); },
       done: async () => { if (await save('social/' + c.id, { fasi: { [f.k]: { s: 'done' } }, agg: stamp() })) toast('Fatto: ' + str(c.cliente) + ' · ' + f.n); } });
   }));
