@@ -2457,6 +2457,16 @@ function discBox(t) {
                 if (altro) { notifyTag([d.autore], 'Modifiche da fare: ' + (x || 'vedi le immagini'), t); toast('Mandato a ' + autN + ': lo trova in "Da sistemare". Quando ha sistemato ti torna da rivedere.'); } else toast('Segnato da modificare');
               } }, altro ? '✏️ Manda le modifiche a ' + autN : '✏️ Segna da modificare'))));
           }
+          // ha già scritto la revisione (dettagliata o completa): la chiude e aspetta le modifiche, il lavoro le torna quando è sistemato
+          const mieRv = arr(d.msg).filter((x) => x.tipo === 'revisione' && x.by === me.k && (!d.esitoAt || str(x.at) > str(d.esitoAt))).length;
+          if (st === 'revisione' && altro) rows.push(h('div', { class: 'rv-ch-row' + (mieRv ? ' rv-fine' : '') },
+            h('button', { class: 'btn' + (mieRv ? ' primary' : ''), type: 'button', onclick: async () => {
+              delete revScelta[t.key];
+              await discSave(t, { stato: 'modifica', esitoBy: me.k, esitoAt: today() }, { tipo: 'modifica', t: 'Revisione chiusa: le modifiche da fare sono nella revisione qui sopra.', tag: [d.autore] });
+              try { notifyTag([d.autore], 'Revisione chiusa: hai delle modifiche da fare su ' + str(t.cli) + ' · ' + str(t.t), t); } catch (e) { /* niente */ }
+              toast('Revisione chiusa: ' + autN + ' trova le modifiche in "Da sistemare". Quando ha finito, ti torna da rivedere.');
+            } }, '🔁 Revisione chiusa: aspetto le modifiche'),
+            h('span', { class: 'meta' }, mieRv ? 'Hai scritto ' + (mieRv === 1 ? 'una revisione' : mieRv + ' revisioni') + ': chiudila e il lavoro passa a ' + autN + ' per le modifiche.' : 'Se hai già scritto le tue note qui sotto, chiudi la revisione: passa a ' + autN + ' e ti torna quando ha sistemato.')));
           if (sel === 'det') rows.push(h('div', { class: 'rv-box' }, h('div', { class: 'btn-row', style: 'justify-content:flex-start' },
             h('button', { class: 'btn', type: 'button', onclick: () => rvEdit(t) }, '📝 Scrivi una revisione'), h('span', { class: 'meta' }, 'una parte alla volta, in una schermata ampia')),
             h('div', { class: 'btn-row', style: 'justify-content:flex-start' }, h('button', { class: 'btn', type: 'button', onclick: () => rvFull(t) }, '📋 Revisione completa'), h('span', { class: 'meta' }, 'giudizio generale, controllo veloce e note post per post'))));
