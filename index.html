@@ -2729,7 +2729,7 @@ function bkMessaggio(m) {
     miss.length ? h('div', { class: 'bk-msg-miss' }, h('b', null, 'La missione: ' + fatte + ' di ' + miss.length + ' fatte'),
       h('div', { class: 'bar' }, h('span', { style: 'width:' + Math.round(100 * fatte / miss.length) + '%' })),
       h('ul', null, miss.map((z) => h('li', { class: z.x.s === 'done' ? 'ok' : '' }, (z.x.s === 'done' ? '✓ ' : '○ ') + str(z.c.cliente) + ' · ' + z.f.n + ' — aiuti ' + z.per.map((k) => (member(k) || {}).nome || k).join(' e '))))) : null,
-    isMine ? h('button', { class: 'btn primary', type: 'button', onclick: async () => { const doc = S.bkDoc[m.k] || {}; const nm = { ...msg, letto: true, lettoAt: new Date().toISOString() }; S.bkDoc = { ...S.bkDoc, [m.k]: { ...doc, messaggio: nm } }; render(); await save('bacheca/' + m.k, { messaggio: nm, agg: stamp() }); toast('Forza! 💪'); } }, 'Ci penso io! 💪') : null);
+    !ro() ? h('button', { class: 'btn primary', type: 'button', onclick: async () => { const doc = S.bkDoc[m.k] || {}; const nm = { ...msg, letto: true, lettoAt: new Date().toISOString() }; S.bkDoc = { ...S.bkDoc, [m.k]: { ...doc, messaggio: nm } }; render(); await save('bacheca/' + m.k, { messaggio: nm, agg: stamp() }); toast(/^bravo/.test(str(msg.id)) ? 'Letto 😊' : 'Forza! 💪'); } }, /^bravo/.test(str(msg.id)) ? '✓ Letto, grazie!' : 'Ci penso io! 💪') : null);
 }
 // Annullare un invio in revisione fatto per sbaglio
 function dlgUndoRev(key, d0) {
@@ -2871,6 +2871,7 @@ async function revAggancia(t, byK) {
 // Le fasi che non vanno rimandate in revisione quando si chiudono
 const NO_REV = ['revisione', 'controllo', 'approvazione', 'approvato', 'programmato'];
 async function discOnDone(it, byK) {
+  if (it.kind === 'fix' || it.kind === 'rv') return false; // hanno già il loro esito (tornano in revisione o passano a chi coordina)
   const t0 = it.task && it.task.key ? it.task : (it.mia ? { key: it.key, kind: 'mio', t: str(it.t), cli: str(it.cli) } : null);
   if (it.mia && !revDi(byK, t0, it)) return false;
   const t = t0 || taskFromKey(it.key, it);
@@ -3901,6 +3902,15 @@ function bkTasks(k) {
     out.push({ key, kind: 'mio', cli: str(x.cli) || 'Le mie attività', cat: null, t: x.t, desc: str(x.desc), ctx: 'Mia attività', st: 'todo', due: str(x.d), urg: !!x.urg, task: { key, sess: [] }, others: [], fuori: true, mia: true, stima: num(x.ore) || 0,
       mioX: x, open: () => dlgMia(k, x), edit: () => dlgMia(k, x), done: () => saveMia(k, { ...x, fatto: true, fattoAt: today() }) });
   });
+  // le cose tornate indietro con le modifiche: attività vere tra quelle di oggi, si spuntano e tornano in revisione
+  Object.values(S.disc || {}).forEach((d) => {
+    if (!d || !d.key || d.stato !== 'modifica' || d.autore !== k) return;
+    const t0 = taskFromKey(d.key, d); const last = [...arr(d.msg)].reverse().find((x) => x.tipo === 'modifica');
+    const da = last && member(last.by) ? member(last.by).nome : '';
+    const key = 'fix:' + d.key; const cliN = str(d.cli) || str(t0.cli);
+    out.push({ key, kind: 'fix', cli: cliN, cat: t0.c ? catOf(t0.c) : null, t: 'Sistemare: ' + str(d.t), ctx: 'Da sistemare' + (da ? ' · modifiche di ' + da : '') + (last && str(last.t) ? ': ' + str(last.t).slice(0, 120) : ''), st: 'doing', due: rvDay(d), urg: !!d.urg, task: { key, sess: [] }, others: [], fuori: false, mia: true, stima: 0.5,
+      rvD: d, open: () => dlgDisc(d.key, d), done: async () => { await discSave(t0, { stato: 'revisione', autore: k, fattoAt: today() }, { tipo: 'richiesta', t: 'Ho sistemato: di nuovo da rivedere' }); } });
+  });
   // le revisioni del lavoro delle colleghe: attività vere, con giorno e tempo
   // in ordine di priorità: urgenti, poi l'ordine dei clienti nei calendari, poi le prime arrivate
   const rvL = Object.values(S.disc || {}).filter((d) => d && d.key && d.revisore === k && d.stato === 'revisione' && d.autore !== k).map((d) => ({ d, t0: taskFromKey(d.key, d) }))
@@ -4868,8 +4878,8 @@ function renderBacheca() {
     B.nopl.length ? stat('mut', 'Da pianificare', B.nopl.length, 'senza giorno', 'bk-s-nopl') : null);
   const finish = async (it) => { const n = bkFattiOggi(m.k).length; await it.done(); await saveFatto(m.k, it); if (!it.mia && progOf(it.key)) await discSave(it.task && it.task.key ? it.task : taskFromKey(it.key, it), { prog: 0 }); const me0 = meMember(); const rv = await discOnDone(it, m.k); /* il lavoro è di chi ha la bacheca: l'account è condiviso */ toast(rv ? 'Fatto! È arrivata a ' + revName(it.task && it.task.key ? it.task : taskFromKey(it.key, it)) + ' per la revisione.' : incoraggia(n + 1, it));; try { const tk = it.task || {}; const isProg = (it.kind === 'social' && tk.f && tk.f.k === 'programmato') || (it.kind === 'extra' && tk.r && /programm/i.test(str(tk.r.t))); const cc = tk.c || (tk.r && reqCli(tk.r)); if (isProg && cc && !ro()) setTimeout(() => dlgCop(cc, mkCur()), 400); } catch (e) { /* niente */ } };
   const complete = async (it, undo) => {
-    if (it.rvD && !it.rvMode) { dlgRvEsito(it, () => complete(it, undo), undo); return; }
-    if (!it.rvD && !it.linkOk) { const tl = it.task && it.task.key ? it.task : (it.mia ? { key: it.key, kind: 'mio', t: str(it.t), cli: str(it.cli) } : taskFromKey(it.key, it)); const rv = revDi(m.k, tl, it);
+    if (it.rvD && it.kind === 'rv' && !it.rvMode) { dlgRvEsito(it, () => complete(it, undo), undo); return; }
+    if (!it.rvD && it.kind !== 'fix' && !it.linkOk) { const tl = it.task && it.task.key ? it.task : (it.mia ? { key: it.key, kind: 'mio', t: str(it.t), cli: str(it.cli) } : taskFromKey(it.key, it)); const rv = revDi(m.k, tl, it);
       if (rv && !arr((S.disc[discId(it.key)] || {}).link).length) { dlgLinkObbl(it, tl, (member(rv) || {}).nome || 'chi rivede', () => { it.linkOk = true; complete(it, undo); }, undo); return; } }
     if (it.mia && !it.stima && !tmrOf(m.k, it.key)) { await finish(it); return; } dlgFine(m.k, it, () => finish(it), undo); };
   bkCompleteRv = (dkey) => { const it = (bkTasks(m.k).out || []).find((x) => x.key === 'rv:' + dkey); if (!it || ro()) return false; complete(it); return true; };
@@ -5255,7 +5265,7 @@ function renderBacheca() {
       const done = arr(fattiDoc[d]).map((x) => ({ ...x, _day: d }));
       const todo0 = past ? [] : isT ? [...oggiList, ...urgNopl, ...autoL.filter((it) => it.giorno === d)] : [...(d === wk0 && !isWork(td) ? B.late : []), ...futL.filter((it) => str(it.giorno) === d), ...autoL.filter((it) => it.giorno === d)];
       const seen = new Set(); const todo = todo0.filter((it) => !it.key || (!seen.has(it.key) && seen.add(it.key))).map((it, i) => [it, i]).sort((x, y) => (y[0].urg ? 1 : 0) - (x[0].urg ? 1 : 0) || x[1] - y[1]).map((z) => z[0]);
-      const xMods = past ? [] : modL.filter((x) => modDay(x) === d); const xSist = past ? [] : daSist.filter((d0) => sistDay(d0) === d); // "attende": resta visibile con la scritta di chi si aspetta
+      const xMods = past ? [] : modL.filter((x) => modDay(x) === d); const xSist = []; // "attende": resta visibile con la scritta di chi si aspetta
       const nX = xMods.length + xSist.length;
       const ore = todo.reduce((n, it) => n + num(it.ore), 0) + xMods.reduce((n, x) => n + num(x.h), 0);
       const colEl = h('div', { class: 'wk-col' + (past ? ' past' : '') + (isT ? ' today' : '') },
@@ -5310,7 +5320,7 @@ function renderBacheca() {
     } else if (capo) wkShown = true; else wkEl = $('bk-body').querySelector('.wk-sec');
   }
   if (!wkShown) {
-  $('bk-body').replaceChildren(...[shBanner(), m.admin ? vistaSw() : null, tbar, prog, vant, tools, urgSec, (!m.admin && daSist.length ? revSec('bk-s-sist-oggi', '✏️ Da sistemare: da fare oggi', 'modifiche e richieste che ti sono tornate indietro: quando hai finito, rimandale in revisione', daSist, 'fix', 'fix') : null), (m.admin && rvSplit) || rvQSec, bkModSec(m, 'mie'), lavSec, mandSec,
+  $('bk-body').replaceChildren(...[shBanner(), m.admin ? vistaSw() : null, tbar, prog, vant, tools, urgSec, (m.admin && rvSplit) || rvQSec, bkModSec(m, 'mie'), lavSec, mandSec,
     bkMessaggio(m),
         weekend && buffer && B.late.length ? section('bk-s-buffer', 'Buffer del weekend', 'cose rimaste aperte in settimana: recuperale se puoi, il resto torna lunedì', B.late, { ordKey: 'buffer-' + td, why: true }, 'buffer') : null,
     weekend && buffer && B.late.length && !B.oggi.length ? null : section('bk-s-oggi', 'Oggi', cap1(longDay(td)) + (venerdi ? ' · quello che non chiudi oggi passa nel buffer del weekend' : '') + (!weekend && B.late.length ? ' · ' + B.late.length + (B.late.length === 1 ? ' slittata dai giorni scorsi' : ' slittate dai giorni scorsi') : ''), oggiList, { ordKey: td, imp: impOn(m.k, td), empty: isWork(td) ? (fattiN ? 'Tutto fatto per oggi! Qui sotto trovi le attività bonus, se ti va di portarti avanti.' : 'Niente pianificato per oggi: qui sotto trovi le attività bonus.') : 'Oggi è libero. Goditelo!' }, 'today'),
