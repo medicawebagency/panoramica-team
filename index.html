@@ -3908,7 +3908,7 @@ function bkTasks(k) {
     const t0 = taskFromKey(d.key, d); const last = [...arr(d.msg)].reverse().find((x) => x.tipo === 'modifica');
     const da = last && member(last.by) ? member(last.by).nome : '';
     const key = 'fix:' + d.key; const cliN = str(d.cli) || str(t0.cli);
-    out.push({ key, kind: 'fix', cli: cliN, cat: t0.c ? catOf(t0.c) : null, t: 'Sistemare: ' + str(d.t), ctx: 'Da sistemare' + (da ? ' · modifiche di ' + da : '') + (last && str(last.t) ? ': ' + str(last.t).slice(0, 120) : ''), st: 'doing', due: rvDay(d), urg: !!d.urg, task: { key, sess: [] }, others: [], fuori: false, mia: true, stima: 0.5,
+    out.push({ key, kind: 'fix', cli: cliN, cat: t0.c ? catOf(t0.c) : null, t: (() => { const mm = str(d.t).match(/^(.*?)\s+di\s+(\S+\s+\d{4})$/); return mm ? 'Sistemare ' + mm[1].toLowerCase() + ' ' + cliN + ' · ' + mm[2] : 'Sistemare ' + cliN + ' · ' + str(d.t).replace(/^[A-Z][a-z]+: /, ''); })(), ctx: 'Da sistemare' + (da ? ' · modifiche di ' + da : '') + (last && str(last.t) ? ': ' + str(last.t).slice(0, 120) : ''), st: 'doing', due: rvDay(d), urg: !!d.urg, task: { key, sess: [] }, others: [], fuori: false, mia: true, stima: 0.5,
       rvD: d, open: () => dlgDisc(d.key, d), done: async () => { await discSave(t0, { stato: 'revisione', autore: k, fattoAt: today() }, { tipo: 'richiesta', t: 'Ho sistemato: di nuovo da rivedere' }); } });
   });
   // le revisioni del lavoro delle colleghe: attività vere, con giorno e tempo
