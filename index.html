@@ -64,7 +64,13 @@ button { cursor: pointer; }
 .top-actions { display: flex; gap: 8px; align-items: center; }
 .btn-ghost-band { background: transparent; border: 1px solid rgba(255,255,255,.35); color: #fff; border-radius: 999px; padding: 6px 14px; font-size: 12px; font-weight: 600; }
 .btn-ghost-band:hover { border-color: #fff; }
-.tabs { display: flex; gap: 4px; }
+.tabs { display: flex; gap: 4px; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; max-width: 100%; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs .tab { flex: 0 0 auto; white-space: nowrap; scroll-snap-align: start; }
+@media (max-width: 700px) {
+  .tabs { gap: 2px; mask-image: linear-gradient(to right, #000 85%, transparent); -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); }
+  .tabs .tab { padding: 10px 12px 12px; font-size: 13px; }
+}
 .tab { background: transparent; border: none; color: rgba(255,255,255,.7); padding: 10px 16px 14px; font-weight: 700; font-size: 14px; border-bottom: 3px solid transparent; }
 .tab[aria-selected="true"] { color: #fff; border-bottom-color: var(--coral); }
 .tab .n { font-weight: 500; opacity: .7; margin-left: 4px; font-size: 12px; }
@@ -6079,6 +6085,7 @@ function setTab(t) {
   try { window.scrollTo(0, 0); } catch (e) { /* niente */ }
   $('crm').hidden = S.tab !== 'crm'; $('tab-crm').setAttribute('aria-selected', String(S.tab === 'crm'));
   $('feedback').hidden = S.tab !== 'feedback'; $('tab-feedback').setAttribute('aria-selected', String(S.tab === 'feedback'));
+  try { const sel = document.querySelector('.tabs .tab[aria-selected="true"]'); if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) { /* niente */ }
   $('shooting').hidden = S.tab !== 'shooting'; $('tab-shooting').setAttribute('aria-selected', String(S.tab === 'shooting'));
   $('social').hidden = S.tab !== 'social'; $('branding').hidden = S.tab !== 'branding'; $('bacheca').hidden = S.tab !== 'bacheca'; $('piano').hidden = S.tab !== 'piano'; $('news').hidden = S.tab !== 'news'; $('smart').hidden = S.tab !== 'smart';
   $('tab-smart').setAttribute('aria-selected', String(S.tab === 'smart'));
