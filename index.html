@@ -475,6 +475,10 @@ details.closed-proj summary { cursor: pointer; font-weight: 700; color: var(--mu
 .img-th .x { position: absolute; top: -7px; right: -7px; width: 22px; height: 22px; border-radius: 50%; background: var(--panel); border: 1px solid var(--line); line-height: 1; padding: 0; }
 .img-show { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .img-show img { width: 140px; height: 100px; }
+.vid-th { position: relative; display: inline-block; cursor: pointer; }
+.vid-th video { width: 140px; height: 100px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); background: #000; display: block; }
+.img-th.vid-th video { width: 92px; height: 70px; }
+.vid-th > i { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #fff; font-style: normal; font-size: 22px; text-shadow: 0 1px 6px rgba(0,0,0,.6); pointer-events: none; }
 .img-hint { font-size: 12px; color: var(--muted, #667); }
 .img-view { position: fixed; inset: 0; z-index: 3000; background: rgba(10,12,20,.82); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .img-view img { max-width: 100%; max-height: calc(100vh - 90px); border-radius: 8px; box-shadow: 0 10px 40px rgba(0,0,0,.4); background: #fff; }
@@ -2301,34 +2305,36 @@ function dlgLink(t) {
   setTimeout(() => u.focus(), 30);
 }
 // ---- Immagini nei commenti e nelle modifiche: incollare uno screen (Ctrl/Cmd+V), trascinarlo o sceglierlo ----
+const isVid = (u) => /#v$/.test(str(u));
+const mediaEl = (u, attrs) => isVid(u) ? h('video', { src: str(u).replace(/#v$/, ''), muted: true, playsInline: true, preload: 'metadata', ...attrs }) : h('img', { src: u, ...attrs });
 function imgView(list, i0) {
   const L = arr(list).filter(Boolean); if (!L.length) return; let i = Math.max(0, Math.min(i0 || 0, L.length - 1));
-  const im = h('img', { alt: 'Immagine allegata' }); const cnt = h('div', { class: 'iv-c' });
-  const show = () => { im.src = L[i]; cnt.textContent = L.length > 1 ? (i + 1) + ' di ' + L.length : ''; };
+  const box = h('div', { style: 'display:contents' }); const cnt = h('div', { class: 'iv-c' });
+  const show = () => { const u = L[i]; box.replaceChildren(isVid(u) ? h('video', { src: u.replace(/#v$/, ''), controls: true, autoplay: true, playsInline: true, style: 'max-width:100%; max-height:calc(100vh - 90px); border-radius:8px; background:#000' }) : h('img', { src: u, alt: 'Immagine allegata' })); cnt.textContent = L.length > 1 ? (i + 1) + ' di ' + L.length : ''; };
   const close = () => { el.remove(); document.removeEventListener('keydown', key, true); };
   const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } else if (e.key === 'ArrowRight' && L.length > 1) { i = (i + 1) % L.length; show(); } else if (e.key === 'ArrowLeft' && L.length > 1) { i = (i - 1 + L.length) % L.length; show(); } };
-  const el = h('div', { class: 'img-view', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Immagine', onclick: (e) => { if (e.target === el) close(); } }, im, cnt,
+  const el = h('div', { class: 'img-view', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Immagine o video', onclick: (e) => { if (e.target === el) close(); } }, box, cnt,
     h('button', { class: 'iv-btn iv-x', type: 'button', 'aria-label': 'Chiudi', onclick: close }, '×'),
     L.length > 1 ? h('button', { class: 'iv-btn iv-p', type: 'button', 'aria-label': 'Precedente', onclick: () => { i = (i - 1 + L.length) % L.length; show(); } }, '‹') : null,
     L.length > 1 ? h('button', { class: 'iv-btn iv-n', type: 'button', 'aria-label': 'Successiva', onclick: () => { i = (i + 1) % L.length; show(); } }, '›') : null);
   show(); document.body.append(el); document.addEventListener('keydown', key, true);
 }
-function imgsShow(list) { const L = arr(list).filter(Boolean); if (!L.length) return null; return h('div', { class: 'img-show' }, L.map((u, i) => h('img', { src: u, alt: 'Immagine allegata ' + (i + 1), loading: 'lazy', title: 'Clicca per ingrandire', onclick: () => imgView(L, i) }))); }
+function imgsShow(list) { const L = arr(list).filter(Boolean); if (!L.length) return null; return h('div', { class: 'img-show' }, L.map((u, i) => isVid(u) ? h('span', { class: 'vid-th', title: 'Clicca per guardare il video', onclick: () => imgView(L, i) }, mediaEl(u, {}), h('i', { 'aria-hidden': 'true' }, '▶')) : h('img', { src: u, alt: 'Immagine allegata ' + (i + 1), loading: 'lazy', title: 'Clicca per ingrandire', onclick: () => imgView(L, i) }))); }
 const imgDrafts = {};
 function imgPicker(list0) {
   const st = { list: arr(list0).filter(Boolean), busy: 0 };
   const strip = h('div', { class: 'img-strip' });
-  const fin = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: () => { const fl = [...(fin.files || [])]; fin.value = ''; add(fl); } });
-  const draw = () => strip.replaceChildren(...st.list.map((u, i) => h('span', { class: 'img-th' }, h('img', { src: u, alt: 'Immagine ' + (i + 1), onclick: () => imgView(st.list, i) }), h('button', { class: 'x', type: 'button', 'aria-label': 'Togli immagine', onclick: () => { st.list.splice(i, 1); draw(); } }, '×'))), ...(st.busy ? [h('span', { class: 'meta' }, 'Carico l\'immagine…')] : []));
+  const fin = h('input', { type: 'file', accept: 'image/*,video/*', multiple: true, hidden: true, onchange: () => { const fl = [...(fin.files || [])]; fin.value = ''; add(fl); } });
+  const draw = () => strip.replaceChildren(...st.list.map((u, i) => h('span', { class: 'img-th' + (isVid(u) ? ' vid-th' : '') }, mediaEl(u, { alt: 'Allegato ' + (i + 1), onclick: () => imgView(st.list, i) }), isVid(u) ? h('i', { 'aria-hidden': 'true' }, '▶') : null, h('button', { class: 'x', type: 'button', 'aria-label': 'Togli immagine', onclick: () => { st.list.splice(i, 1); draw(); } }, '×'))), ...(st.busy ? [h('span', { class: 'meta' }, 'Carico l\'immagine…')] : []));
   async function add(files) {
-    const im = arr(files).filter((f) => f && /^image\//.test(f.type)); if (!im.length) return;
+    const im = arr(files).filter((f) => f && /^(image|video)\//.test(f.type)); if (!im.length) return;
     let assets = null; try { assets = await claude.use('assets'); } catch (e) { assets = null; }
     if (!assets) { toast('Da qui non si possono caricare immagini: usa un link di Drive'); return; }
     for (const f0 of im) {
-      if (f0.size > 20 * 1024 * 1024) { toast('Immagine troppo grande (massimo 20 MB)'); continue; }
+      if (f0.size > 20 * 1024 * 1024) { toast((/^video/.test(f0.type) ? 'Video' : 'Immagine') + ' troppo grande (massimo 20 MB): ' + (/^video/.test(f0.type) ? 'per i video lunghi usa un link di Drive' : 'riducila e riprova')); continue; }
       const f = f0.name && f0.name !== 'image.png' ? f0 : new File([f0], 'screen-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.' + ((f0.type.split('/')[1] || 'png').replace('jpeg', 'jpg')), { type: f0.type });
       st.busy++; draw();
-      try { const r = await assets.upload(f); const u = (r && r.url) || (r && r.id ? '/_blob/' + r.id : ''); if (u) st.list.push(u); }
+      try { const r = await assets.upload(f); const u = (r && r.url) || (r && r.id ? '/_blob/' + r.id : ''); if (u) st.list.push(/^video/.test(f.type) ? u + '#v' : u); }
       catch (e) { toast('Non sono riuscita a caricare l\'immagine. Riprova'); }
       st.busy--; draw();
     }
@@ -2336,10 +2342,10 @@ function imgPicker(list0) {
   const onPaste = (e) => { const fl = [...(((e.clipboardData || {}).items) || [])].filter((it) => it.kind === 'file' && /^image\//.test(it.type)).map((it) => it.getAsFile()).filter(Boolean); if (fl.length) { e.preventDefault(); add(fl); } };
   const attach = (el) => { if (!el) return el; el.addEventListener('paste', onPaste);
     el.addEventListener('dragover', (e) => { if ([...((e.dataTransfer || {}).items || [])].some((x) => x.kind === 'file')) e.preventDefault(); });
-    el.addEventListener('drop', (e) => { const fl = [...((e.dataTransfer || {}).files || [])].filter((f) => /^image\//.test(f.type)); if (fl.length) { e.preventDefault(); add(fl); } });
+    el.addEventListener('drop', (e) => { const fl = [...((e.dataTransfer || {}).files || [])].filter((f) => /^(image|video)\//.test(f.type)); if (fl.length) { e.preventDefault(); add(fl); } });
     if (el.placeholder && el.placeholder.indexOf('screen') < 0) el.placeholder += ' Puoi anche incollare uno screen (Ctrl+V).';
     return el; };
-  const btn = h('button', { type: 'button', class: 'btn img-add', title: 'Scegli un\'immagine, oppure copia uno screen e incollalo nel testo con Ctrl+V (Cmd+V sul Mac)', onclick: () => fin.click() }, '🖼 Immagine');
+  const btn = h('button', { type: 'button', class: 'btn img-add', title: 'Scegli un\'immagine o un video (fino a 20 MB), oppure copia uno screen e incollalo nel testo con Ctrl+V (Cmd+V sul Mac)', onclick: () => fin.click() }, '🖼 Immagine o video');
   draw();
   return { strip, btn, fin, attach, list: () => [...st.list], busy: () => st.busy > 0, clear: () => { st.list = []; draw(); } };
 }
