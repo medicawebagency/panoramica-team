@@ -2478,7 +2478,18 @@ function discBox(t) {
               try { notifyTag([d.autore], 'Revisione chiusa: hai delle modifiche da fare su ' + str(t.cli) + ' · ' + str(t.t), t); } catch (e) { /* niente */ }
               toast('Revisione chiusa: ' + autN + ' trova le modifiche in "Da sistemare". Quando ha finito, ti torna da rivedere.');
             } }, '🔁 Revisione chiusa: aspetto le modifiche'),
-            h('span', { class: 'meta' }, mieRv ? 'Hai scritto ' + (mieRv === 1 ? 'una revisione' : mieRv + ' revisioni') + ': chiudila e il lavoro passa a ' + autN + ' per le modifiche.' : 'Se hai già scritto le tue note qui sotto, chiudi la revisione: passa a ' + autN + ' e ti torna quando ha sistemato.')));
+            h('span', { class: 'meta' }, mieRv ? 'Hai scritto ' + (mieRv === 1 ? 'una revisione' : mieRv + ' revisioni') + ': chiudila e il lavoro passa a ' + autN + ' per le modifiche.' : 'Se hai già scritto le tue note qui sotto, chiudi la revisione: passa a ' + autN + ' e ti torna quando ha sistemato.')),
+            h('div', { class: 'rv-ch-row' },
+            h('button', { class: 'btn', type: 'button', onclick: async () => {
+              delete revScelta[t.key];
+              const tx = 'Revisione chiusa: le correzioni le ho già fatte io. Leggi la revisione qui sopra per vedere cosa ho cambiato.';
+              await discSave(t, { stato: 'ok', esitoBy: me.k, esitoAt: today() }, { tipo: 'ok', t: tx, tag: [d.autore] });
+              try { await save('bacheca/' + d.autore, { messaggio: { at: new Date().toISOString(), da: me.k, id: 'leggi-' + Date.now().toString(36), letto: false, titolo: '📖 Leggi la revisione di ' + me.nome, t: (str(t.cli) ? str(t.cli) + ' · ' : '') + str(t.t) + '\n\nLe correzioni le ha già fatte ' + me.nome + ': non devi sistemare niente. Apri il lavoro e leggi la revisione per vedere cosa è cambiato.' } }); } catch (e) { /* niente */ }
+              try { notifyTag([d.autore], 'Leggi la revisione: le correzioni su ' + str(t.cli) + ' · ' + str(t.t) + ' le ha già fatte ' + me.nome, t); } catch (e) { /* niente */ }
+              const it = await revAggancia(t, me.k); await okNext(t);
+              if (it) { toast('Chiusa: ' + autN + ' legge la revisione. Anche la tua ' + it.t + ' è segnata come fatta'); dlgTempo(me.k, it); } else toast('Revisione chiusa: ' + autN + ' la trova in bacheca da leggere');
+            } }, '📖 Ho corretto io: ' + autN + ' deve solo leggere'),
+            h('span', { class: 'meta' }, 'Il lavoro è approvato e chiuso. A ' + autN + ' arriva in bacheca l\'avviso di leggere la tua revisione, senza modifiche da fare.')));
           if (sel === 'det') rows.push(h('div', { class: 'rv-box' }, h('div', { class: 'btn-row', style: 'justify-content:flex-start' },
             h('button', { class: 'btn', type: 'button', onclick: () => rvEdit(t) }, '📝 Scrivi una revisione'), h('span', { class: 'meta' }, 'una parte alla volta, in una schermata ampia')),
             h('div', { class: 'btn-row', style: 'justify-content:flex-start' }, h('button', { class: 'btn', type: 'button', onclick: () => rvFull(t) }, '📋 Revisione completa'), h('span', { class: 'meta' }, 'giudizio generale, controllo veloce e note post per post'))));
@@ -2764,7 +2775,7 @@ function bkMessaggio(m) {
     miss.length ? h('div', { class: 'bk-msg-miss' }, h('b', null, 'La missione: ' + fatte + ' di ' + miss.length + ' fatte'),
       h('div', { class: 'bar' }, h('span', { style: 'width:' + Math.round(100 * fatte / miss.length) + '%' })),
       h('ul', null, miss.map((z) => h('li', { class: z.x.s === 'done' ? 'ok' : '' }, (z.x.s === 'done' ? '✓ ' : '○ ') + str(z.c.cliente) + ' · ' + z.f.n + ' — aiuti ' + z.per.map((k) => (member(k) || {}).nome || k).join(' e '))))) : null,
-    !ro() ? h('button', { class: 'btn primary', type: 'button', onclick: async () => { const doc = S.bkDoc[m.k] || {}; const nm = { ...msg, letto: true, lettoAt: new Date().toISOString() }; S.bkDoc = { ...S.bkDoc, [m.k]: { ...doc, messaggio: nm } }; render(); await save('bacheca/' + m.k, { messaggio: nm, agg: stamp() }); toast(/^bravo/.test(str(msg.id)) ? 'Letto 😊' : 'Forza! 💪'); } }, /^bravo/.test(str(msg.id)) ? '✓ Letto, grazie!' : 'Ci penso io! 💪') : null);
+    !ro() ? h('button', { class: 'btn primary', type: 'button', onclick: async () => { const doc = S.bkDoc[m.k] || {}; const nm = { ...msg, letto: true, lettoAt: new Date().toISOString() }; S.bkDoc = { ...S.bkDoc, [m.k]: { ...doc, messaggio: nm } }; render(); await save('bacheca/' + m.k, { messaggio: nm, agg: stamp() }); toast(/^(bravo|leggi)/.test(str(msg.id)) ? 'Letto 😊' : 'Forza! 💪'); } }, /^(bravo|leggi)/.test(str(msg.id)) ? '✓ Letto, grazie!' : 'Ci penso io! 💪') : null);
 }
 // Annullare un invio in revisione fatto per sbaglio
 function dlgUndoRev(key, d0) {
