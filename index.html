@@ -5240,7 +5240,7 @@ function renderBacheca() {
     } }) : null;
     return h('li', { class: 'bk-row rev-row' }, fixCk || h('span', { class: 'rev-ic ' + mode, 'aria-hidden': 'true' }, mode === 'fix' ? '!' : '?'),
       h('button', { class: 'bk-main', type: 'button', title: 'Apri materiali e commenti', onclick: () => dlgDisc(d.key, d) },
-        h('span', { class: 'bk-t' }, str(d.cli) + ' · ' + str(d.t)),
+        h('span', { class: 'bk-t' }, str(d.cli) + ' · ' + str(d.t) + (/^s:/.test(str(d.key)) && !/(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)/i.test(str(d.t)) ? ' di ' + mkName(mkCur()).toLowerCase() : '')),
         h('span', { class: 'bk-meta' }, fase ? h('span', { class: 'kind' }, fase) : null,
           mode === 'rev' && d.autore ? h('span', { class: 'with' }, 'da ', avs([d.autore], true)) : null,
           mode === 'rev' && revPiano(t0) ? h('span', { class: 'pill day', title: 'Con l\'OK si chiude anche ' + revPiano(t0).f.n + ' già pianificata' }, 'È il tuo ' + revPiano(t0).f.n + ' del piano') : null,
