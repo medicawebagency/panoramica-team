@@ -164,6 +164,77 @@ main { max-width: 1320px; margin: 0 auto; padding: 16px 20px 48px; display: flex
 .sito-add { display: grid; gap: 8px; }
 .sito-add select { border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; font: inherit; font-size: 12px; background: var(--panel); }
 .sito-done summary { cursor: pointer; font-weight: 700; font-size: 13px; color: var(--muted); }
+.sito-cnt { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.sc { border-radius: 999px; padding: 3px 10px; font-size: 11.5px; font-weight: 800; }
+.sc.todo, .sv-pg-n i.todo { background: var(--accent); color: #fff; }
+.sc.check, .sv-pg-n i.check { background: #e9d38a; color: #4a3800; }
+body.sv-on { overflow: hidden; }
+.sv { position: fixed; inset: 0; z-index: 18; background: var(--bg, #f6f2ee); display: flex; flex-direction: column; }
+.sv-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.sv-title { flex: 1; min-width: 200px; } .sv-title h2 { margin: 0; font-size: 19px; font-weight: 800; }
+.sv-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 230px 1fr; }
+.sv-side { border-right: 1px solid var(--line); background: var(--panel); padding: 14px 10px; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+.sv-side-h { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 0 8px 6px; }
+.sv-pg { display: flex; align-items: center; border-radius: 12px; }
+.sv-pg.on { background: var(--soft); }
+.sv-pg-b { flex: 1; display: flex; justify-content: space-between; align-items: center; gap: 8px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); text-align: left; padding: 10px 10px; cursor: pointer; border-radius: 12px; min-width: 0; }
+.sv-pg-b > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv-pg.on .sv-pg-b { color: var(--accent-ink, var(--accent)); }
+.sv-pg-n { display: flex; gap: 4px; } .sv-pg-n i { font-style: normal; border-radius: 999px; min-width: 20px; padding: 1px 6px; font-size: 11px; font-weight: 800; text-align: center; }
+.sv-pg-tools { display: flex; gap: 2px; padding-right: 4px; } .sv-pg-tools button { border: 0; background: none; cursor: pointer; font-size: 13px; color: var(--muted); padding: 4px; border-radius: 6px; }
+.sv-pg-tools button.sure { color: var(--accent); font-weight: 800; font-size: 11px; }
+.sv-pg input, .sv-pg-add input { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 13px; background: var(--panel); }
+.sv-pg-add { margin-top: 6px; }
+.sv-leg { margin-top: auto; padding: 14px 8px 0; display: grid; gap: 5px; font-size: 11.5px; color: var(--muted); }
+.sv-leg span { display: flex; align-items: center; gap: 7px; } .sv-leg i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.sv-leg i.todo { background: var(--accent); } .sv-leg i.check { background: #e0b93a; } .sv-leg i.ok { background: var(--ok, #2f7a55); }
+.sv-list { overflow: auto; padding: 20px clamp(14px, 3vw, 36px) 60px; display: grid; gap: 18px; align-content: start; }
+.sv-list > * { max-width: 980px; width: 100%; margin: 0 auto; }
+.sv-pgtit { display: flex; align-items: baseline; gap: 12px; } .sv-pgtit h2 { margin: 0; font-size: 24px; font-weight: 800; }
+.sv-comp { background: var(--panel); border-radius: 18px; box-shadow: var(--shadow); padding: 16px; display: grid; gap: 10px; }
+.sv-comp h3 { margin: 0; font-size: 14px; }
+.sv-drop.empty { border: 2px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 14px; padding: 22px; text-align: center; background: color-mix(in srgb, var(--accent) 5%, var(--panel)); }
+.sv-drop.over { background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
+.sv-drop-in { display: grid; gap: 6px; justify-items: center; font-size: 13px; color: var(--muted); } .sv-drop-in b { color: var(--ink); font-size: 15px; }
+.sv-drop-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted); margin-bottom: 8px; flex-wrap: wrap; }
+.sv-shot { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #fff; line-height: 0; }
+.sv-shot img { width: 100%; height: auto; display: block; cursor: zoom-in; max-height: 640px; object-fit: contain; object-position: top; }
+.sv-shot.edit, .sv-shot.edit img { cursor: crosshair; }
+.sv-shot.edit img { max-height: none; }
+.sv-pin { position: absolute; transform: translate(-50%, -50%); width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: #fff; border: 2.5px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); line-height: 1; pointer-events: none; }
+.sv-pin.static { position: static; transform: none; box-shadow: none; border: 0; flex: none; width: 24px; height: 24px; font-size: 12px; }
+.sv-pin.todo { background: var(--accent); } .sv-pin.check { background: #e0b93a; color: #3a2a00; } .sv-pin.ok { background: var(--ok, #2f7a55); }
+.sv-pinrows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sv-pinrows li { display: flex; gap: 8px; align-items: center; } .sv-pinrows input { flex: 1; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 13.5px; background: var(--soft); }
+.sv-pinrows .x, .sv-pt .x { border: 0; background: none; font-size: 18px; color: var(--muted); cursor: pointer; }
+.sv-comp-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.sv-sez { flex: 1 1 220px; border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; font: inherit; font-size: 12.5px; background: var(--panel); }
+.sv-chi { border: 1px solid var(--line); border-radius: 999px; padding: 7px 10px; font: inherit; font-size: 12.5px; background: var(--panel); }
+.sv-sec { display: grid; gap: 12px; }
+.sv-sec-h { margin: 6px 0 0; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
+.sv-sec-h::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.sv-sec-h.check::before { background: #e0b93a; }
+.sv-card { background: var(--panel); border-radius: 18px; box-shadow: var(--shadow); padding: 14px; display: grid; gap: 12px; border-left: 5px solid var(--accent); }
+.sv-card.check { border-left-color: #e0b93a; } .sv-card.ok { border-left-color: var(--ok, #2f7a55); opacity: .85; }
+.sv-card-h { display: flex; align-items: center; gap: 10px; } .sv-card-h > div { flex: 1; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; } .sv-card-h b { font-size: 15px; }
+.sv-st { border-radius: 999px; padding: 3px 10px; font-size: 11px; font-weight: 800; background: color-mix(in srgb, var(--accent) 15%, var(--panel)); color: var(--accent-ink, var(--accent)); }
+.sv-st.check { background: #f6e9b8; color: #5a4300; } .sv-st.ok { background: var(--ok-bg, #e3f5ec); color: var(--ok, #2f7a55); }
+.btn.ghost { border-color: transparent; background: none; } .btn.sure { border-color: var(--accent); color: var(--accent-ink, var(--accent)); }
+.sv-pts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.sv-pt { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; padding: 9px 10px; border-radius: 12px; background: var(--soft); }
+.sv-pt.ok .sv-pt-t { text-decoration: line-through; color: var(--muted); }
+.sv-pt-t { font-size: 14px; white-space: pre-wrap; padding-top: 2px; }
+.sv-pt-a { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.sv-rip { font-size: 12.5px; color: var(--accent-ink, var(--accent)); margin-top: 3px; }
+.sv-ripbox { display: flex; gap: 6px; align-items: center; padding: 4px 0 4px 34px; } .sv-ripbox input { flex: 1; border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; font: inherit; font-size: 13px; }
+.sv-arch > summary { cursor: pointer; font-weight: 800; font-size: 13px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 10px; }
+.sv-arch[open] { display: grid; gap: 12px; }
+@media (max-width: 760px) {
+  .sv-body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .sv-side { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 8px; align-items: center; }
+  .sv-side-h, .sv-leg { display: none; } .sv-pg { flex: none; } .sv-pg-add { margin: 0; flex: none; width: 150px; }
+  .sv-pt { grid-template-columns: auto 1fr; } .sv-pt-a { grid-column: 1 / -1; }
+}
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px; }
 .kpi { background: var(--panel); border-radius: var(--r); padding: 14px 16px; box-shadow: var(--shadow); border-top: 4px solid var(--line); }
 .kpi.accent { border-top-color: var(--accent); }
@@ -5436,29 +5507,50 @@ $('btn-sonoio').addEventListener('click', async () => {
 /* ---------- Siti web (scheda Siti: progetti dei siti con Lorenzo) ---------- */
 const SITO_F = [['analisi', 'Struttura'], ['testi', 'Testi'], ['grafica', 'Grafica'], ['sviluppo', 'Sviluppo'], ['revisione', 'Revisione'], ['online', 'Online'], ['manutenzione', 'Manutenzione']];
 const SITO_FN = Object.fromEntries(SITO_F);
+const SITO_PG0 = [{ id: 'generale', n: 'Tutto il sito' }, { id: 'home', n: 'Home' }];
 const sitiList = () => Object.entries(S.siti || {}).map(([id, v]) => ({ id, ...(v || {}) })).filter((x) => str(x.nome)).sort((a, b) => (Number(a.ord) || 99) - (Number(b.ord) || 99) || str(a.nome).localeCompare(str(b.nome)));
-const sitoMod = (x) => arr(x.mod).filter((m) => m && (str(m.t) || arr(m.img).length));
-const sitoAperte = (x) => sitoMod(x).filter((m) => m.stato !== 'fatta');
 const sitoUrl = (u) => { const s = str(u).trim(); return !s ? '' : /^https?:\/\//i.test(s) ? s : 'https://' + s; };
+const sitoPagine = (x) => arr(x.pagine).filter((p) => p && str(p.id) && str(p.n)).length ? arr(x.pagine).filter((p) => p && str(p.id) && str(p.n)) : SITO_PG0;
+const sitoImg = (m) => typeof m.img === 'string' ? m.img : str(arr(m.img)[0]);
+const sitoPunti = (m) => arr(m.punti).length ? arr(m.punti) : (str(m.t) ? [{ t: str(m.t), stato: m.stato === 'fatta' ? 'fatta' : 'aperta', fattaBy: m.fattaBy, fattaAt: m.fattaAt }] : []);
+const sitoMods = (x) => arr(x.mod).filter((m) => m && m.id && (sitoPunti(m).length || sitoImg(m)));
+const sitoModSt = (m) => { const P = sitoPunti(m); return P.some((p) => p.stato !== 'fatta' && p.stato !== 'ok') ? 'todo' : P.some((p) => p.stato === 'fatta') ? 'check' : 'ok'; };
+const sitoConta = (list) => { let todo = 0, check = 0; list.forEach((m) => sitoPunti(m).forEach((p) => { if (p.stato === 'fatta') check++; else if (p.stato !== 'ok') todo++; })); return { todo, check }; };
+const sitoPgOf = (x, m) => { const P = sitoPagine(x); return P.some((p) => p.id === m.pg) ? m.pg : P[0].id; };
+const mNome = (k) => (member(k) || {}).nome || k;
+let sitoOpen = null;
+function twoStep(label, sure, fn, cls) {
+  let armed = false; let tm = null;
+  const b = h('button', { class: cls || 'btn sm', type: 'button', onclick: async (e) => { e.stopPropagation(); if (!armed) { armed = true; b.textContent = sure; b.classList.add('sure'); clearTimeout(tm); tm = setTimeout(() => { armed = false; b.textContent = label; b.classList.remove('sure'); }, 3500); return; } clearTimeout(tm); await fn(); } }, label);
+  return b;
+}
 async function sitoSave(id, patch) {
   const cur = (S.siti || {})[id] || {};
   S.siti = { ...(S.siti || {}), [id]: { ...cur, ...patch } }; renderSiti();
   return save('siti/' + id, { ...patch, agg: stamp() }, 'upsert');
 }
+async function sitoUpload(f0) {
+  let assets = null; try { assets = await claude.use('assets'); } catch (e) { assets = null; }
+  if (!assets) { toast('Da qui non si possono caricare immagini'); return ''; }
+  if (f0.size > 20 * 1024 * 1024) { toast('Immagine troppo grande (massimo 20 MB)'); return ''; }
+  const f = f0.name && f0.name !== 'image.png' ? f0 : new File([f0], 'sito-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.' + ((f0.type.split('/')[1] || 'png').replace('jpeg', 'jpg')), { type: f0.type });
+  try { const r = await assets.upload(f); return (r && r.url) || (r && r.id ? '/_blob/' + r.id : ''); } catch (e) { toast('Non sono riuscita a caricare lo screen. Riprova'); return ''; }
+}
 function renderSiti() {
   const box = $('siti-body'); if (!box) return;
-  const L = sitiList(); const me = meMember();
-  const aperte = L.reduce((n, x) => n + sitoAperte(x).length, 0);
-  const tn = $('tab-siti-n'); if (tn) tn.textContent = aperte || '';
+  const L = sitiList();
+  const tot = sitoConta(L.flatMap(sitoMods));
+  const tn = $('tab-siti-n'); if (tn) tn.textContent = tot.todo || '';
+  if (sitoOpen) { try { sitoOpen.draw(); } catch (e) { /* niente */ } }
   const kpi = (l, v, s, cl) => h('div', { class: 'kpi' + (cl ? ' ' + cl : '') }, h('div', { class: 'l' }, l), h('div', { class: 'v' }, String(v)), s ? h('div', { class: 's' }, s) : null);
   const inLav = L.filter((x) => !['online', 'manutenzione'].includes(str(x.fase))).length;
   const intro = h('div', { class: 'card' }, h('div', { class: 'card-h' },
-    h('div', null, h('h2', null, '🌐 Siti web'), h('p', null, 'Tutti i siti in produzione, a che punto sono e le modifiche da fare. Qui ci allineiamo con Lorenzo, così nessuna richiesta si perde.')),
+    h('div', null, h('h2', null, '🌐 Siti web'), h('p', null, 'Tutti i siti in produzione, a che punto sono e le modifiche da fare, pagina per pagina. Qui ci allineiamo con Lorenzo, così nessuna richiesta si perde.')),
     !ro() ? h('button', { class: 'btn primary', type: 'button', onclick: () => dlgSito(null) }, '＋ Nuovo sito') : null),
-    h('div', { class: 'kpis' }, kpi('Siti', L.length, ''), kpi('In lavorazione', inLav, '', 'accent'), kpi('Online', L.length - inLav, '', 'ok'), kpi('Modifiche aperte', aperte, aperte ? 'da fare sui siti' : 'tutto in pari')));
+    h('div', { class: 'kpis' }, kpi('Siti', L.length, inLav + ' in lavorazione'), kpi('Modifiche da fare', tot.todo, tot.todo ? 'per Lorenzo' : 'tutto in pari', 'accent'), kpi('Da controllare', tot.check, tot.check ? 'fatte, aspettano l\'OK' : 'niente in sospeso', 'ok')));
   if (!L.length) { box.replaceChildren(intro, h('p', { class: 'empty' }, 'Nessun sito ancora inserito.')); return; }
   const card = (x) => {
-    const ap = sitoAperte(x); const fi = SITO_F.findIndex((f) => f[0] === x.fase);
+    const c = sitoConta(sitoMods(x)); const fi = SITO_F.findIndex((f) => f[0] === x.fase);
     const steps = h('div', { class: 'sito-steps', role: 'group', 'aria-label': 'Fase di ' + x.nome }, SITO_F.map(([k, n], i) => h('button', { type: 'button', class: 'sito-st' + (i < fi ? ' past' : '') + (i === fi ? ' on' : ''), disabled: ro(), title: ro() ? n : 'Segna la fase: ' + n, onclick: async (e) => { e.stopPropagation(); if (x.fase === k) return; if (await sitoSave(x.id, { fase: k, faseAt: today() })) toast(str(x.nome) + ': ' + n); } }, n)));
     const links = [['Online', x.url], ['Anteprima', x.staging], ['Materiali', x.drive]].filter(([, u]) => str(u).trim()).map(([l, u]) => h('a', { class: 'sito-a', href: sitoUrl(u), target: '_blank', rel: 'noopener' }, '↗ ' + l));
     return h('article', { class: 'card sito-card' },
@@ -5467,11 +5559,162 @@ function renderSiti() {
         avs(x.chi, true)),
       steps,
       str(x.note) ? h('p', { class: 'sito-note' }, str(x.note)) : null,
+      h('div', { class: 'sito-cnt' }, c.todo ? h('span', { class: 'sc todo' }, c.todo + ' da fare') : null, c.check ? h('span', { class: 'sc check' }, c.check + ' da controllare') : null, !c.todo && !c.check ? h('span', { class: 'meta' }, 'Nessuna modifica in sospeso') : null),
       h('div', { class: 'sito-foot' },
         h('div', { class: 'sito-links' }, links.length ? links : h('span', { class: 'meta' }, 'Nessun link ancora')),
-        h('button', { class: 'btn' + (ap.length ? ' primary' : ''), type: 'button', onclick: () => dlgSito(x.id) }, ap.length ? '✏️ ' + ap.length + (ap.length === 1 ? ' modifica da fare' : ' modifiche da fare') : 'Apri e aggiungi modifiche')));
+        h('button', { class: 'btn primary', type: 'button', onclick: () => sitoView(x.id) }, 'Apri le modifiche →')));
   };
   box.replaceChildren(intro, h('div', { class: 'sito-grid' }, L.map(card)));
+}
+/* Vista a tutta pagina di un sito: pagine a sinistra, modifiche con screen e puntini a destra */
+function sitoView(id, pg0) {
+  if (sitoOpen) sitoOpen.close();
+  const ov = h('div', { class: 'sv', role: 'dialog', 'aria-modal': 'true' });
+  const me = meMember();
+  const st = { pg: pg0 || '', img: '', pins: [], note: '', sez: '', chi: member('lorenzo') ? 'lorenzo' : '', busy: false, show: 'aperte' };
+  const head = h('div', { class: 'sv-head' }); const side = h('nav', { class: 'sv-side', 'aria-label': 'Pagine del sito' }); const list = h('div', { class: 'sv-list' });
+  // compositore (non viene ridisegnato, così non si perde quello che si sta scrivendo)
+  const comp = h('div', { class: 'sv-comp' });
+  const compTit = h('h3', null);
+  const drop = h('div', { class: 'sv-drop', tabindex: '0' });
+  const fin = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => { const f = (fin.files || [])[0]; fin.value = ''; if (f) setImg(f); } });
+  const pinRows = h('ol', { class: 'sv-pinrows' });
+  const noteTa = h('textarea', { class: 'disc-ta', rows: '2', placeholder: 'Cosa cambiare (se non hai uno screen, scrivilo qui)' });
+  const sezIn = h('input', { type: 'text', class: 'sv-sez', placeholder: 'Sezione (facoltativo): es. Hero, Footer, Form' });
+  const chiSel = h('select', { class: 'sv-chi', 'aria-label': 'Per chi', onchange: (e) => { st.chi = e.target.value; } });
+  noteTa.addEventListener('input', () => { st.note = noteTa.value; });
+  sezIn.addEventListener('input', () => { st.sez = sezIn.value; });
+  async function setImg(f) {
+    if (!f || !/^image\//.test(f.type)) { toast('Incolla o scegli un\'immagine'); return; }
+    st.busy = true; drawDrop(); const u = await sitoUpload(f); st.busy = false;
+    if (u) { st.img = u; st.pins = []; } drawDrop();
+  }
+  const onPaste = (e) => { const it = [...(((e.clipboardData || {}).items) || [])].find((x) => x.kind === 'file' && /^image\//.test(x.type)); if (it) { e.preventDefault(); setImg(it.getAsFile()); } };
+  ov.addEventListener('paste', (e) => { if (e.target && e.target.closest && e.target.closest('.sv-pinrows input')) return; onPaste(e); });
+  drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); const f = [...((e.dataTransfer || {}).files || [])].find((x) => /^image\//.test(x.type)); if (f) setImg(f); });
+  function drawDrop() {
+    if (st.busy) { drop.replaceChildren(h('p', { class: 'meta' }, 'Carico lo screen…')); pinRows.replaceChildren(); return; }
+    if (!st.img) {
+      drop.className = 'sv-drop empty';
+      drop.replaceChildren(h('div', { class: 'sv-drop-in' }, h('b', null, '📸 Incolla qui lo screen della sezione'), h('span', null, 'Ctrl+V (Cmd+V sul Mac), trascinalo qui oppure '), h('button', { class: 'btn sm', type: 'button', onclick: () => fin.click() }, 'scegli un file')), fin);
+      pinRows.replaceChildren(); return;
+    }
+    drop.className = 'sv-drop';
+    const im = h('img', { src: st.img, alt: 'Screen della sezione', draggable: 'false' });
+    const wrap = h('div', { class: 'sv-shot edit', title: 'Clicca sul punto da modificare' }, im, ...st.pins.map((p, i) => h('span', { class: 'sv-pin todo', style: 'left:' + p.x + '%;top:' + p.y + '%' }, String(i + 1))));
+    wrap.addEventListener('click', (e) => {
+      const r = im.getBoundingClientRect(); if (!r.width) return;
+      const x = Math.round(1000 * (e.clientX - r.left) / r.width) / 10, y = Math.round(1000 * (e.clientY - r.top) / r.height) / 10;
+      if (x < 0 || y < 0 || x > 100 || y > 100) return;
+      st.pins.push({ x, y, t: '' }); drawDrop();
+      const ins = pinRows.querySelectorAll('input'); const last = ins[ins.length - 1]; if (last) last.focus();
+    });
+    drop.replaceChildren(h('div', { class: 'sv-drop-bar' }, h('span', null, st.pins.length ? 'Clicca ancora sullo screen per aggiungere altri punti' : '👆 Clicca sullo screen nel punto da modificare: compare un puntino numerato'), h('button', { class: 'btn sm', type: 'button', onclick: () => { st.img = ''; st.pins = []; drawDrop(); } }, 'Togli lo screen')), wrap, fin);
+    pinRows.replaceChildren(...st.pins.map((p, i) => {
+      const inp = h('input', { type: 'text', placeholder: 'Cosa cambiare nel punto ' + (i + 1), value: p.t });
+      inp.value = p.t;
+      inp.addEventListener('input', () => { p.t = inp.value; });
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const nx = pinRows.querySelectorAll('input')[i + 1]; if (nx) nx.focus(); else addBtn.focus(); } });
+      return h('li', null, h('span', { class: 'sv-pin todo static' }, String(i + 1)), inp, h('button', { class: 'x', type: 'button', 'aria-label': 'Togli il punto ' + (i + 1), onclick: () => { st.pins.splice(i, 1); drawDrop(); } }, '×'));
+    }));
+  }
+  const addBtn = h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+    if (st.busy) { toast('Aspetta: sto caricando lo screen'); return; }
+    const x = (S.siti || {})[id] || {};
+    const note = st.note.trim();
+    let punti = st.pins.map((p) => ({ x: p.x, y: p.y, t: str(p.t).trim(), stato: 'aperta' }));
+    if (punti.some((p) => !p.t)) { const i = punti.findIndex((p) => !p.t); const inp = pinRows.querySelectorAll('input')[i]; if (inp) inp.focus(); toast('Scrivi cosa cambiare nel punto ' + (i + 1)); return; }
+    if (note) punti.push({ t: note, stato: 'aperta' });
+    if (!punti.length) { if (st.img) toast('Clicca sullo screen nel punto da cambiare, oppure scrivi la modifica'); else { noteTa.focus(); toast('Incolla uno screen o scrivi la modifica'); } return; }
+    const m = { id: 'm' + Date.now().toString(36), pg: st.pg, sez: st.sez.trim(), img: st.img, punti, by: me ? me.k : '', at: new Date().toISOString(), chi: st.chi };
+    if (await sitoSave(id, { mod: [...arr(x.mod), m] })) {
+      st.img = ''; st.pins = []; st.note = ''; st.sez = ''; noteTa.value = ''; sezIn.value = ''; drawDrop();
+      toast(punti.length === 1 ? 'Modifica aggiunta' : punti.length + ' modifiche aggiunte');
+      if (st.chi && (!me || st.chi !== me.k)) { try { notifyTag([st.chi], 'Nuove modifiche da fare: ' + punti.map((p) => p.t).join(' · ') + ' (scheda Siti web)', { cli: str(x.nome), t: (sitoPagine(x).find((p) => p.id === st.pg) || {}).n || 'sito' }); } catch (e) { /* niente */ } }
+    } } }, '＋ Aggiungi');
+  comp.append(compTit, drop, pinRows, noteTa, h('div', { class: 'sv-comp-row' }, sezIn, chiSel, h('span', { style: 'flex:1' }), addBtn));
+  drawDrop();
+
+  const savePunto = async (m, i, patch) => {
+    const x = (S.siti || {})[id] || {};
+    const L = arr(x.mod).map((z) => { if (z.id !== m.id) return z; const P = sitoPunti(z).map((p, j) => j === i ? { ...p, ...patch } : p); const { t, stato, fattaBy, fattaAt, ...rest } = z; return { ...rest, punti: P }; });
+    return sitoSave(id, { mod: L });
+  };
+  const isAdm = !!(me && me.admin);
+  function modCard(x, m) {
+    const P = sitoPunti(m); const img = sitoImg(m); const sst = sitoModSt(m);
+    const pinCl = (p) => p.stato === 'ok' ? 'ok' : p.stato === 'fatta' ? 'check' : 'todo';
+    let n = 0; const num = P.map((p) => (p.x != null && img) ? ++n : null);
+    const shot = img ? h('div', { class: 'sv-shot', title: 'Clicca per ingrandire' }, h('img', { src: img, alt: 'Screen', loading: 'lazy', onclick: () => imgView([img], 0) }), ...P.map((p, i) => num[i] ? h('span', { class: 'sv-pin ' + pinCl(p), style: 'left:' + p.x + '%;top:' + p.y + '%' }, String(num[i])) : null)) : null;
+    const rowFor = (p, i) => {
+      const acts = [];
+      if (!ro()) {
+        if (p.stato === 'fatta') {
+          if (isAdm || (me && me.k === m.by)) acts.push(h('button', { class: 'btn sm ok-btn', type: 'button', onclick: async () => { if (await savePunto(m, i, { stato: 'ok', okBy: me ? me.k : '', okAt: today() })) toast('OK ✓'); } }, '👍 OK'),
+            h('button', { class: 'btn sm', type: 'button', onclick: () => riapri(p, i) }, '↩ Riapri'));
+          else acts.push(h('span', { class: 'meta' }, 'aspetta il controllo'));
+        } else if (p.stato === 'ok') acts.push(h('button', { class: 'btn sm ghost', type: 'button', title: 'Riporta da controllare', onclick: () => savePunto(m, i, { stato: 'fatta', okBy: '', okAt: '' }) }, '↺'));
+        else acts.push(h('button', { class: 'btn sm primary', type: 'button', onclick: async () => { if (await savePunto(m, i, { stato: 'fatta', fattaBy: me ? me.k : '', fattaAt: today() })) toast('Segnata fatta: ora va controllata'); } }, '✓ Fatta'));
+      }
+      const info = p.stato === 'fatta' ? 'fatta' + (p.fattaBy ? ' da ' + mNome(p.fattaBy) : '') + (p.fattaAt ? ' il ' + fmtDate(p.fattaAt) : '') : p.stato === 'ok' ? 'OK' + (p.okBy ? ' di ' + mNome(p.okBy) : '') + (p.okAt ? ' il ' + fmtDate(p.okAt) : '') : '';
+      return h('li', { class: 'sv-pt ' + pinCl(p) }, h('span', { class: 'sv-pin static ' + pinCl(p) }, num[i] ? String(num[i]) : '•'),
+        h('div', null, h('div', { class: 'sv-pt-t' }, str(p.t)), arr(p.rip).length ? h('div', { class: 'sv-rip' }, arr(p.rip).map((r) => h('div', null, '↩ ' + mNome(r.by) + ': ' + str(r.t)))) : null, info ? h('div', { class: 'meta' }, info) : null),
+        h('div', { class: 'sv-pt-a' }, acts));
+      function riapri() {
+        const li = list.querySelector('[data-m="' + m.id + '"] .sv-pts'); if (!li) return;
+        const ta = h('input', { type: 'text', placeholder: 'Cosa non va ancora? (facoltativo)' });
+        const bx = h('li', { class: 'sv-ripbox' }, ta, h('button', { class: 'btn sm primary', type: 'button', onclick: async () => { const r = [...arr(p.rip), ...(ta.value.trim() ? [{ by: me ? me.k : '', at: new Date().toISOString(), t: ta.value.trim() }] : [])]; if (await savePunto(m, i, { stato: 'aperta', rip: r, fattaBy: '', fattaAt: '' })) toast('Riaperta: torna da fare'); } }, 'Riapri'), h('button', { class: 'btn sm', type: 'button', onclick: () => bx.remove() }, 'Annulla'));
+        li.children[i].after(bx); ta.focus();
+      }
+    };
+    return h('article', { class: 'sv-card ' + sst, 'data-m': m.id },
+      h('div', { class: 'sv-card-h' }, h('div', null, str(m.sez) ? h('b', null, str(m.sez)) : null, h('span', { class: 'meta' }, [m.by ? mNome(m.by) : '', m.at ? fmtDate(str(m.at).slice(0, 10)) : '', m.chi ? 'per ' + mNome(m.chi) : ''].filter(Boolean).join(' · '))),
+        h('span', { class: 'sv-st ' + sst }, sst === 'todo' ? 'Da fare' : sst === 'check' ? 'Da controllare' : 'Chiusa'),
+        !ro() && (isAdm || (me && me.k === m.by)) ? twoStep('🗑', 'Elimina?', async () => { const x2 = (S.siti || {})[id] || {}; await sitoSave(id, { mod: arr(x2.mod).filter((z) => z.id !== m.id) }); toast('Eliminata'); }, 'btn sm ghost') : null),
+      shot, h('ol', { class: 'sv-pts' }, P.map(rowFor)));
+  }
+  function draw() {
+    const x0 = (S.siti || {})[id]; if (!x0) { close(); return; }
+    const x = { id, ...x0 }; const PG = sitoPagine(x); const M = sitoMods(x);
+    if (!PG.some((p) => p.id === st.pg)) { const firstTodo = PG.find((p) => M.some((m) => sitoPgOf(x, m) === p.id && sitoModSt(m) !== 'ok')); st.pg = (firstTodo || PG[Math.min(1, PG.length - 1)]).id; }
+    const tot = sitoConta(M);
+    const links = [['Online', x.url], ['Anteprima', x.staging], ['Materiali', x.drive]].filter(([, u]) => str(u).trim()).map(([l, u]) => h('a', { class: 'sito-a', href: sitoUrl(u), target: '_blank', rel: 'noopener' }, '↗ ' + l));
+    head.replaceChildren(h('button', { class: 'btn', type: 'button', onclick: close }, '← Siti'),
+      h('div', { class: 'sv-title' }, h('h2', null, str(x.nome)), h('div', { class: 'sito-sub' }, str(x.cli) ? h('span', null, str(x.cli)) : null, x.fase ? h('span', { class: 'pill nota-cli' }, SITO_FN[x.fase] || x.fase) : null, ...links)),
+      h('div', { class: 'sito-cnt' }, tot.todo ? h('span', { class: 'sc todo' }, tot.todo + ' da fare') : null, tot.check ? h('span', { class: 'sc check' }, tot.check + ' da controllare') : null),
+      !ro() ? h('button', { class: 'btn', type: 'button', onclick: () => dlgSito(id) }, '⚙️ Dettagli sito') : null);
+    // pagine
+    const pgBtn = (p) => { const c = sitoConta(M.filter((m) => sitoPgOf(x, m) === p.id)); const on = p.id === st.pg;
+      return h('div', { class: 'sv-pg' + (on ? ' on' : '') }, h('button', { type: 'button', class: 'sv-pg-b', 'aria-current': on ? 'page' : null, onclick: () => { st.pg = p.id; draw(); } }, h('span', null, p.n), h('span', { class: 'sv-pg-n' }, c.todo ? h('i', { class: 'todo' }, String(c.todo)) : null, c.check ? h('i', { class: 'check' }, String(c.check)) : null)),
+        on && !ro() && p.id !== 'generale' ? h('span', { class: 'sv-pg-tools' }, h('button', { type: 'button', title: 'Rinomina', 'aria-label': 'Rinomina ' + p.n, onclick: () => { const inp = h('input', { type: 'text', value: p.n }); inp.value = p.n; const fine = async () => { const v = inp.value.trim(); if (v && v !== p.n) await sitoSave(id, { pagine: PG.map((q) => q.id === p.id ? { ...q, n: v } : q) }); draw(); }; inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') fine(); if (e.key === 'Escape') draw(); }); inp.addEventListener('blur', fine); side.querySelector('.sv-pg.on').replaceChildren(inp); inp.focus(); inp.select(); } }, '✎'),
+          !M.some((m) => sitoPgOf(x, m) === p.id) ? twoStep('🗑', 'Togli?', async () => { await sitoSave(id, { pagine: PG.filter((q) => q.id !== p.id) }); st.pg = ''; draw(); }, 'sv-pg-del') : null) : null); };
+    const addIn = h('input', { type: 'text', placeholder: '＋ Aggiungi pagina' });
+    addIn.addEventListener('keydown', async (e) => { if (e.key !== 'Enter') return; const v = addIn.value.trim(); if (!v) return; const pid = slug(v) + '-' + Date.now().toString(36).slice(-3); await sitoSave(id, { pagine: [...PG, { id: pid, n: v }] }); st.pg = pid; draw(); });
+    side.replaceChildren(h('div', { class: 'sv-side-h' }, 'Pagine'), ...PG.map(pgBtn), !ro() ? h('div', { class: 'sv-pg-add' }, addIn) : null,
+      h('div', { class: 'sv-leg' }, h('span', null, h('i', { class: 'todo' }), 'da fare'), h('span', null, h('i', { class: 'check' }), 'da controllare'), h('span', null, h('i', { class: 'ok' }), 'OK')));
+    // modifiche della pagina
+    const pgN = (PG.find((p) => p.id === st.pg) || {}).n || '';
+    compTit.textContent = 'Nuova modifica · ' + pgN;
+    chiSel.replaceChildren(h('option', { value: '' }, 'Per chi?'), ...S.team.map((t) => { const o = h('option', { value: t.k }, 'Per ' + t.nome); if (t.k === st.chi) o.selected = true; return o; }));
+    const Mp = M.filter((m) => sitoPgOf(x, m) === st.pg).sort((a, b) => str(b.at).localeCompare(str(a.at)));
+    const todo = Mp.filter((m) => sitoModSt(m) === 'todo'), check = Mp.filter((m) => sitoModSt(m) === 'check'), ok = Mp.filter((m) => sitoModSt(m) === 'ok');
+    const sec = (tit, cls, L) => L.length ? h('section', { class: 'sv-sec' }, h('h3', { class: 'sv-sec-h ' + cls }, tit + ' · ' + L.length), ...L.map((m) => modCard(x, m))) : null;
+    const keepY = list.scrollTop;
+    list.replaceChildren(h('div', { class: 'sv-pgtit' }, h('h2', null, pgN), !Mp.length ? h('span', { class: 'meta' }, 'Nessuna modifica su questa pagina') : null),
+      !ro() ? comp : null,
+      sec('Da fare', 'todo', todo), sec('Fatte, da controllare', 'check', check),
+      ok.length ? h('details', { class: 'sv-arch' }, h('summary', null, 'Chiuse · ' + ok.length), ...ok.map((m) => modCard(x, m))) : null);
+    list.scrollTop = keepY;
+  }
+  function close() { ov.remove(); document.body.classList.remove('sv-on'); document.removeEventListener('keydown', onKey); if (sitoOpen && sitoOpen.id === id) sitoOpen = null; }
+  const onKey = (e) => { if (e.key === 'Escape' && $('backdrop').hidden && !document.querySelector('.img-view, .imgv')) close(); };
+  document.addEventListener('keydown', onKey);
+  ov.append(head, h('div', { class: 'sv-body' }, side, list));
+  document.body.append(ov); document.body.classList.add('sv-on');
+  sitoOpen = { id, draw, close };
+  draw();
 }
 function dlgSito(id) {
   const nuovo = !id; const x0 = nuovo ? {} : { id, ...((S.siti || {})[id] || {}) };
@@ -5486,52 +5729,16 @@ function dlgSito(id) {
     field('Fase', segPick(SITO_FN, fase, (k) => { fase = k; })),
     field('Chi ci lavora', teamPick(chi, (v) => { chi = v; })),
     field('Link', h('div', { class: 'sito-fl' }, fUrl, fStg, fDrv)), field('Note', fNote)];
-  // modifiche
-  const modBox = h('div', { class: 'sito-mods' });
-  if (!nuovo) {
-    const pic = imgPicker();
-    const mta = pic.attach(h('textarea', { class: 'disc-ta', rows: '3', placeholder: 'Scrivi la modifica da fare (es. "Home: cambiare la foto della hero"). Una per volta.' }));
-    let mChi = member('lorenzo') ? 'lorenzo' : '';
-    const draw = () => {
-      const x = { id, ...((S.siti || {})[id] || {}) }; const M = sitoMod(x);
-      const ap = M.filter((m) => m.stato !== 'fatta'), ft = M.filter((m) => m.stato === 'fatta');
-      const row = (m) => h('li', { class: 'sito-m' + (m.stato === 'fatta' ? ' fatta' : '') },
-        h('input', { type: 'checkbox', checked: m.stato === 'fatta', disabled: ro(), 'aria-label': 'Fatta', onchange: async (e) => {
-          const ok = e.target.checked; const list = arr(x.mod).map((z) => z.id === m.id ? { ...z, stato: ok ? 'fatta' : 'aperta', fattaBy: ok && me ? me.k : '', fattaAt: ok ? today() : '' } : z);
-          if (await sitoSave(id, { mod: list })) { toast(ok ? 'Modifica fatta ✓' : 'Riaperta'); draw(); } } }),
-        h('div', null, h('div', { class: 'sito-mt' }, str(m.t)), imgsShow(m.img),
-          h('div', { class: 'meta' }, [m.by ? 'da ' + ((member(m.by) || {}).nome || m.by) : '', m.at ? fmtDate(str(m.at).slice(0, 10)) : '', m.chi ? 'per ' + ((member(m.chi) || {}).nome || m.chi) : '', m.stato === 'fatta' ? 'fatta' + (m.fattaBy ? ' da ' + ((member(m.fattaBy) || {}).nome || m.fattaBy) : '') + (m.fattaAt ? ' il ' + fmtDate(m.fattaAt) : '') : ''].filter(Boolean).join(' · '))),
-        !ro() && me && (me.admin || me.k === m.by) ? h('button', { class: 'x', type: 'button', title: 'Elimina la modifica', 'aria-label': 'Elimina', onclick: async () => { if (!confirm('Eliminare questa modifica?')) return; const list = arr(x.mod).filter((z) => z.id !== m.id); if (await sitoSave(id, { mod: list })) draw(); } }, '×') : null);
-      const chiSel = h('select', { 'aria-label': 'Per chi', onchange: (e) => { mChi = e.target.value; } }, [h('option', { value: '' }, 'Per chi?'), ...S.team.map((t) => { const o = h('option', { value: t.k }, t.nome); if (t.k === mChi) o.selected = true; return o; })]);
-      modBox.replaceChildren(
-        h('h4', null, 'Modifiche da fare' + (ap.length ? ' · ' + ap.length : '')),
-        ap.length ? h('ul', { class: 'sito-ml' }, ap.map(row)) : h('p', { class: 'meta' }, 'Nessuna modifica aperta.'),
-        !ro() ? h('div', { class: 'sito-add' }, mta, pic.strip, h('div', { class: 'btn-row' }, pic.fin, pic.btn, chiSel, h('span', { style: 'flex:1' }), h('button', { class: 'btn primary', type: 'button', onclick: async () => {
-          const t = mta.value.trim(); const img = pic.list();
-          if (pic.busy()) { toast('Aspetta: sto ancora caricando'); return; }
-          if (!t && !img.length) { mta.focus(); toast('Scrivi la modifica'); return; }
-          const xx = (S.siti || {})[id] || {};
-          const m = { id: 'm' + Date.now().toString(36), t, ...(img.length ? { img } : {}), by: me ? me.k : '', at: new Date().toISOString(), chi: mChi, stato: 'aperta' };
-          if (await sitoSave(id, { mod: [...arr(xx.mod), m] })) {
-            mta.value = ''; pic.clear(); toast('Modifica aggiunta');
-            if (mChi && (!me || mChi !== me.k)) { try { notifyTag([mChi], 'Nuova modifica da fare: ' + (t || 'vedi le immagini') + ' (scheda Siti web)', { cli: str(xx.nome), t: 'sito' }); } catch (e) { /* niente */ } }
-            draw();
-          } } }, '＋ Aggiungi modifica'))) : null,
-        ft.length ? h('details', { class: 'sito-done' }, h('summary', null, 'Modifiche fatte (' + ft.length + ')'), h('ul', { class: 'sito-ml' }, ft.slice().reverse().map(row))) : null);
-    };
-    draw();
-    body.unshift(modBox);
-  }
   const foot = ro() ? [h('button', { class: 'btn', type: 'button', onclick: closeDlg }, 'Chiudi')] : [
-    !nuovo && me && me.admin ? h('button', { class: 'btn', type: 'button', style: 'margin-right:auto', onclick: async () => { if (!confirm('Eliminare il sito "' + str(x0.nome) + '" con tutte le sue modifiche?')) return; if (await save('siti/' + id, null, 'delete')) { const o = { ...(S.siti || {}) }; delete o[id]; S.siti = o; closeDlg(); renderSiti(); toast('Sito eliminato'); } } }, 'Elimina') : null,
+    !nuovo && me && me.admin ? h('span', { style: 'margin-right:auto' }, twoStep('Elimina il sito', 'Sicura? Clicca di nuovo', async () => { if (await save('siti/' + id, null, 'delete')) { const o = { ...(S.siti || {}) }; delete o[id]; S.siti = o; closeDlg(); if (sitoOpen) sitoOpen.close(); renderSiti(); toast('Sito eliminato'); } }, 'btn')) : null,
     h('button', { class: 'btn', type: 'button', onclick: closeDlg }, 'Annulla'),
     h('button', { class: 'btn primary', type: 'button', onclick: async () => {
       const nome = fNome.value.trim(); if (!nome) { fNome.focus(); toast('Scrivi il nome del sito'); return; }
       const data = { nome, cli: fCli.value.trim(), tipo: fTipo.value.trim(), fase, chi, url: fUrl.value.trim(), staging: fStg.value.trim(), drive: fDrv.value.trim(), note: fNote.value.trim() };
-      if (nuovo) { const nid = slug(nome) + '-' + Date.now().toString(36).slice(-4); data.ord = sitiList().length + 1; data.mod = []; S.siti = { ...(S.siti || {}), [nid]: data }; if (await save('siti/' + nid, { ...data, agg: stamp() }, 'set')) { closeDlg(); renderSiti(); toast('Sito aggiunto'); } }
+      if (nuovo) { const nid = slug(nome) + '-' + Date.now().toString(36).slice(-4); data.ord = sitiList().length + 1; data.mod = []; data.pagine = SITO_PG0; S.siti = { ...(S.siti || {}), [nid]: data }; if (await save('siti/' + nid, { ...data, agg: stamp() }, 'set')) { closeDlg(); renderSiti(); toast('Sito aggiunto'); } }
       else if (await sitoSave(id, data)) { closeDlg(); toast('Salvato'); }
     } }, 'Salva')].filter(Boolean);
-  openDlg(nuovo ? 'Nuovo sito' : str(x0.nome), nuovo ? 'Aggiungi un sito in produzione' : [str(x0.cli), str(x0.tipo)].filter(Boolean).join(' · '), body, foot);
+  openDlg(nuovo ? 'Nuovo sito' : str(x0.nome), nuovo ? 'Aggiungi un sito in produzione' : 'Dettagli del sito', body, foot);
 }
 
 /* ---------- Progetto CRM lead (scheda CRM, separata da bacheche e pianificazione) ---------- */
