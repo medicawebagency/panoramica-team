@@ -138,6 +138,32 @@ main { max-width: 1320px; margin: 0 auto; padding: 16px 20px 48px; display: flex
 .avs .av + .av { margin-left: -7px; }
 .av.sm { width: 20px; height: 20px; font-size: 9px; border-width: 1.5px; }
 
+.sito-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; margin-top: 14px; }
+.sito-card { display: grid; gap: 12px; align-content: start; }
+.sito-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.sito-top h3 { margin: 0; font-size: 16px; font-weight: 800; }
+.sito-sub { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 4px; color: var(--muted); font-size: 12.5px; }
+.sito-steps { display: flex; flex-wrap: wrap; gap: 4px; }
+.sito-st { border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 999px; padding: 3px 9px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+.sito-st.past { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); color: var(--accent-ink, var(--accent)); border-color: transparent; }
+.sito-st.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.sito-st:disabled { cursor: default; }
+.sito-note { margin: 0; font-size: 13px; color: var(--muted); white-space: pre-wrap; }
+.sito-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 10px; }
+.sito-links { display: flex; gap: 10px; flex-wrap: wrap; }
+.sito-a { font-weight: 700; font-size: 12.5px; color: var(--ink); }
+.sito-fl { display: grid; gap: 6px; }
+.sito-mods { border-bottom: 1px solid var(--line); padding-bottom: 14px; margin-bottom: 6px; display: grid; gap: 10px; }
+.sito-mods h4 { margin: 0; font-size: 14px; }
+.sito-ml { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.sito-m { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; background: var(--soft); border-radius: 12px; padding: 9px 11px; }
+.sito-m input[type=checkbox] { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--accent); }
+.sito-m.fatta .sito-mt { text-decoration: line-through; color: var(--muted); }
+.sito-mt { white-space: pre-wrap; font-size: 13.5px; }
+.sito-m .x { border: 0; background: none; font-size: 18px; color: var(--muted); cursor: pointer; }
+.sito-add { display: grid; gap: 8px; }
+.sito-add select { border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; font: inherit; font-size: 12px; background: var(--panel); }
+.sito-done summary { cursor: pointer; font-weight: 700; font-size: 13px; color: var(--muted); }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px; }
 .kpi { background: var(--panel); border-radius: var(--r); padding: 14px 16px; box-shadow: var(--shadow); border-top: 4px solid var(--line); }
 .kpi.accent { border-top-color: var(--accent); }
@@ -983,6 +1009,7 @@ details.closed-proj summary { cursor: pointer; font-weight: 700; color: var(--mu
       <button class="tab" role="tab" id="tab-branding" aria-controls="branding" aria-selected="false" type="button">Progetti di branding<span class="n" id="tab-branding-n"></span></button>
       <button class="tab" role="tab" id="tab-feedback" aria-controls="feedback" aria-selected="false" type="button">Feedback clienti<span class="n" id="tab-feedback-n"></span></button>
       <button class="tab" role="tab" id="tab-shooting" aria-controls="shooting" aria-selected="false" type="button">Shooting<span class="n" id="tab-shooting-n"></span></button>
+      <button class="tab" role="tab" id="tab-siti" aria-controls="siti" aria-selected="false" type="button">Siti web<span class="n" id="tab-siti-n"></span></button>
       <button class="tab" role="tab" id="tab-crm" aria-controls="crm" aria-selected="false" type="button">Progetti CRM<span class="n" id="tab-crm-n"></span></button>
       <button class="tab" role="tab" id="tab-piano" aria-controls="piano" aria-selected="false" type="button">Pianificazione</button>
       <button class="tab" role="tab" id="tab-smart" aria-controls="smart" aria-selected="false" type="button">Suggeritore</button>
@@ -1065,6 +1092,9 @@ details.closed-proj summary { cursor: pointer; font-weight: 700; color: var(--mu
         <textarea id="bk-note" class="bk-note" placeholder="Idee, cose da ricordare, numeri da richiamare…"></textarea>
       </section>
     </div>
+  </section>
+  <section id="siti" role="tabpanel" aria-labelledby="tab-siti" hidden>
+    <div id="siti-body"></div>
   </section>
   <section id="crm" role="tabpanel" aria-labelledby="tab-crm" hidden>
     <div id="crm-body"></div>
@@ -5403,6 +5433,107 @@ $('btn-sonoio').addEventListener('click', async () => {
   if (await save('utenti/' + S.me, { k: S.bk, at: (S.utenti[S.me] && S.utenti[S.me].at) || new Date().toISOString(), agg: stamp() }, 'set')) toast('Fatto: questa è la tua bacheca e la trovi sempre qui.');
 });
 
+/* ---------- Siti web (scheda Siti: progetti dei siti con Lorenzo) ---------- */
+const SITO_F = [['analisi', 'Struttura'], ['testi', 'Testi'], ['grafica', 'Grafica'], ['sviluppo', 'Sviluppo'], ['revisione', 'Revisione'], ['online', 'Online'], ['manutenzione', 'Manutenzione']];
+const SITO_FN = Object.fromEntries(SITO_F);
+const sitiList = () => Object.entries(S.siti || {}).map(([id, v]) => ({ id, ...(v || {}) })).filter((x) => str(x.nome)).sort((a, b) => (Number(a.ord) || 99) - (Number(b.ord) || 99) || str(a.nome).localeCompare(str(b.nome)));
+const sitoMod = (x) => arr(x.mod).filter((m) => m && (str(m.t) || arr(m.img).length));
+const sitoAperte = (x) => sitoMod(x).filter((m) => m.stato !== 'fatta');
+const sitoUrl = (u) => { const s = str(u).trim(); return !s ? '' : /^https?:\/\//i.test(s) ? s : 'https://' + s; };
+async function sitoSave(id, patch) {
+  const cur = (S.siti || {})[id] || {};
+  S.siti = { ...(S.siti || {}), [id]: { ...cur, ...patch } }; renderSiti();
+  return save('siti/' + id, { ...patch, agg: stamp() }, 'upsert');
+}
+function renderSiti() {
+  const box = $('siti-body'); if (!box) return;
+  const L = sitiList(); const me = meMember();
+  const aperte = L.reduce((n, x) => n + sitoAperte(x).length, 0);
+  const tn = $('tab-siti-n'); if (tn) tn.textContent = aperte || '';
+  const kpi = (l, v, s, cl) => h('div', { class: 'kpi' + (cl ? ' ' + cl : '') }, h('div', { class: 'l' }, l), h('div', { class: 'v' }, String(v)), s ? h('div', { class: 's' }, s) : null);
+  const inLav = L.filter((x) => !['online', 'manutenzione'].includes(str(x.fase))).length;
+  const intro = h('div', { class: 'card' }, h('div', { class: 'card-h' },
+    h('div', null, h('h2', null, '🌐 Siti web'), h('p', null, 'Tutti i siti in produzione, a che punto sono e le modifiche da fare. Qui ci allineiamo con Lorenzo, così nessuna richiesta si perde.')),
+    !ro() ? h('button', { class: 'btn primary', type: 'button', onclick: () => dlgSito(null) }, '＋ Nuovo sito') : null),
+    h('div', { class: 'kpis' }, kpi('Siti', L.length, ''), kpi('In lavorazione', inLav, '', 'accent'), kpi('Online', L.length - inLav, '', 'ok'), kpi('Modifiche aperte', aperte, aperte ? 'da fare sui siti' : 'tutto in pari')));
+  if (!L.length) { box.replaceChildren(intro, h('p', { class: 'empty' }, 'Nessun sito ancora inserito.')); return; }
+  const card = (x) => {
+    const ap = sitoAperte(x); const fi = SITO_F.findIndex((f) => f[0] === x.fase);
+    const steps = h('div', { class: 'sito-steps', role: 'group', 'aria-label': 'Fase di ' + x.nome }, SITO_F.map(([k, n], i) => h('button', { type: 'button', class: 'sito-st' + (i < fi ? ' past' : '') + (i === fi ? ' on' : ''), disabled: ro(), title: ro() ? n : 'Segna la fase: ' + n, onclick: async (e) => { e.stopPropagation(); if (x.fase === k) return; if (await sitoSave(x.id, { fase: k, faseAt: today() })) toast(str(x.nome) + ': ' + n); } }, n)));
+    const links = [['Online', x.url], ['Anteprima', x.staging], ['Materiali', x.drive]].filter(([, u]) => str(u).trim()).map(([l, u]) => h('a', { class: 'sito-a', href: sitoUrl(u), target: '_blank', rel: 'noopener' }, '↗ ' + l));
+    return h('article', { class: 'card sito-card' },
+      h('div', { class: 'sito-top' },
+        h('div', null, h('h3', null, str(x.nome)), h('div', { class: 'sito-sub' }, str(x.cli) ? h('span', null, str(x.cli)) : null, str(x.tipo) ? h('span', { class: 'pill nota-cli' }, str(x.tipo)) : null, fi < 0 ? h('span', { class: 'pill attesa' }, 'Fase da segnare') : null)),
+        avs(x.chi, true)),
+      steps,
+      str(x.note) ? h('p', { class: 'sito-note' }, str(x.note)) : null,
+      h('div', { class: 'sito-foot' },
+        h('div', { class: 'sito-links' }, links.length ? links : h('span', { class: 'meta' }, 'Nessun link ancora')),
+        h('button', { class: 'btn' + (ap.length ? ' primary' : ''), type: 'button', onclick: () => dlgSito(x.id) }, ap.length ? '✏️ ' + ap.length + (ap.length === 1 ? ' modifica da fare' : ' modifiche da fare') : 'Apri e aggiungi modifiche')));
+  };
+  box.replaceChildren(intro, h('div', { class: 'sito-grid' }, L.map(card)));
+}
+function dlgSito(id) {
+  const nuovo = !id; const x0 = nuovo ? {} : { id, ...((S.siti || {})[id] || {}) };
+  const me = meMember();
+  const inp = (v, ph) => { const i = h('input', { type: 'text', placeholder: ph || '' }); i.value = str(v); i.disabled = ro(); return i; };
+  const fNome = inp(x0.nome, 'Es. Sito restyling Veresis'), fCli = inp(x0.cli, 'Cliente'), fTipo = inp(x0.tipo, 'Es. Landing one page, Restyling, Sito completo');
+  const fUrl = inp(x0.url, 'Indirizzo del sito online'), fStg = inp(x0.staging, 'Link dell\'anteprima / sito di prova'), fDrv = inp(x0.drive, 'Cartella Drive con testi e materiali');
+  const fNote = h('textarea', { rows: '3', placeholder: 'A che punto siamo, cosa manca, accordi con il cliente…' }); fNote.value = str(x0.note); fNote.disabled = ro();
+  let fase = str(x0.fase); let chi = arr(x0.chi).length ? arr(x0.chi) : (member('lorenzo') ? ['lorenzo'] : []);
+  const body = [
+    field('Nome del sito', fNome), field('Cliente', fCli), field('Tipo', fTipo),
+    field('Fase', segPick(SITO_FN, fase, (k) => { fase = k; })),
+    field('Chi ci lavora', teamPick(chi, (v) => { chi = v; })),
+    field('Link', h('div', { class: 'sito-fl' }, fUrl, fStg, fDrv)), field('Note', fNote)];
+  // modifiche
+  const modBox = h('div', { class: 'sito-mods' });
+  if (!nuovo) {
+    const pic = imgPicker();
+    const mta = pic.attach(h('textarea', { class: 'disc-ta', rows: '3', placeholder: 'Scrivi la modifica da fare (es. "Home: cambiare la foto della hero"). Una per volta.' }));
+    let mChi = member('lorenzo') ? 'lorenzo' : '';
+    const draw = () => {
+      const x = { id, ...((S.siti || {})[id] || {}) }; const M = sitoMod(x);
+      const ap = M.filter((m) => m.stato !== 'fatta'), ft = M.filter((m) => m.stato === 'fatta');
+      const row = (m) => h('li', { class: 'sito-m' + (m.stato === 'fatta' ? ' fatta' : '') },
+        h('input', { type: 'checkbox', checked: m.stato === 'fatta', disabled: ro(), 'aria-label': 'Fatta', onchange: async (e) => {
+          const ok = e.target.checked; const list = arr(x.mod).map((z) => z.id === m.id ? { ...z, stato: ok ? 'fatta' : 'aperta', fattaBy: ok && me ? me.k : '', fattaAt: ok ? today() : '' } : z);
+          if (await sitoSave(id, { mod: list })) { toast(ok ? 'Modifica fatta ✓' : 'Riaperta'); draw(); } } }),
+        h('div', null, h('div', { class: 'sito-mt' }, str(m.t)), imgsShow(m.img),
+          h('div', { class: 'meta' }, [m.by ? 'da ' + ((member(m.by) || {}).nome || m.by) : '', m.at ? fmtDate(str(m.at).slice(0, 10)) : '', m.chi ? 'per ' + ((member(m.chi) || {}).nome || m.chi) : '', m.stato === 'fatta' ? 'fatta' + (m.fattaBy ? ' da ' + ((member(m.fattaBy) || {}).nome || m.fattaBy) : '') + (m.fattaAt ? ' il ' + fmtDate(m.fattaAt) : '') : ''].filter(Boolean).join(' · '))),
+        !ro() && me && (me.admin || me.k === m.by) ? h('button', { class: 'x', type: 'button', title: 'Elimina la modifica', 'aria-label': 'Elimina', onclick: async () => { if (!confirm('Eliminare questa modifica?')) return; const list = arr(x.mod).filter((z) => z.id !== m.id); if (await sitoSave(id, { mod: list })) draw(); } }, '×') : null);
+      const chiSel = h('select', { 'aria-label': 'Per chi', onchange: (e) => { mChi = e.target.value; } }, [h('option', { value: '' }, 'Per chi?'), ...S.team.map((t) => { const o = h('option', { value: t.k }, t.nome); if (t.k === mChi) o.selected = true; return o; })]);
+      modBox.replaceChildren(
+        h('h4', null, 'Modifiche da fare' + (ap.length ? ' · ' + ap.length : '')),
+        ap.length ? h('ul', { class: 'sito-ml' }, ap.map(row)) : h('p', { class: 'meta' }, 'Nessuna modifica aperta.'),
+        !ro() ? h('div', { class: 'sito-add' }, mta, pic.strip, h('div', { class: 'btn-row' }, pic.fin, pic.btn, chiSel, h('span', { style: 'flex:1' }), h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+          const t = mta.value.trim(); const img = pic.list();
+          if (pic.busy()) { toast('Aspetta: sto ancora caricando'); return; }
+          if (!t && !img.length) { mta.focus(); toast('Scrivi la modifica'); return; }
+          const xx = (S.siti || {})[id] || {};
+          const m = { id: 'm' + Date.now().toString(36), t, ...(img.length ? { img } : {}), by: me ? me.k : '', at: new Date().toISOString(), chi: mChi, stato: 'aperta' };
+          if (await sitoSave(id, { mod: [...arr(xx.mod), m] })) {
+            mta.value = ''; pic.clear(); toast('Modifica aggiunta');
+            if (mChi && (!me || mChi !== me.k)) { try { notifyTag([mChi], 'Nuova modifica da fare: ' + (t || 'vedi le immagini') + ' (scheda Siti web)', { cli: str(xx.nome), t: 'sito' }); } catch (e) { /* niente */ } }
+            draw();
+          } } }, '＋ Aggiungi modifica'))) : null,
+        ft.length ? h('details', { class: 'sito-done' }, h('summary', null, 'Modifiche fatte (' + ft.length + ')'), h('ul', { class: 'sito-ml' }, ft.slice().reverse().map(row))) : null);
+    };
+    draw();
+    body.unshift(modBox);
+  }
+  const foot = ro() ? [h('button', { class: 'btn', type: 'button', onclick: closeDlg }, 'Chiudi')] : [
+    !nuovo && me && me.admin ? h('button', { class: 'btn', type: 'button', style: 'margin-right:auto', onclick: async () => { if (!confirm('Eliminare il sito "' + str(x0.nome) + '" con tutte le sue modifiche?')) return; if (await save('siti/' + id, null, 'delete')) { const o = { ...(S.siti || {}) }; delete o[id]; S.siti = o; closeDlg(); renderSiti(); toast('Sito eliminato'); } } }, 'Elimina') : null,
+    h('button', { class: 'btn', type: 'button', onclick: closeDlg }, 'Annulla'),
+    h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+      const nome = fNome.value.trim(); if (!nome) { fNome.focus(); toast('Scrivi il nome del sito'); return; }
+      const data = { nome, cli: fCli.value.trim(), tipo: fTipo.value.trim(), fase, chi, url: fUrl.value.trim(), staging: fStg.value.trim(), drive: fDrv.value.trim(), note: fNote.value.trim() };
+      if (nuovo) { const nid = slug(nome) + '-' + Date.now().toString(36).slice(-4); data.ord = sitiList().length + 1; data.mod = []; S.siti = { ...(S.siti || {}), [nid]: data }; if (await save('siti/' + nid, { ...data, agg: stamp() }, 'set')) { closeDlg(); renderSiti(); toast('Sito aggiunto'); } }
+      else if (await sitoSave(id, data)) { closeDlg(); toast('Salvato'); }
+    } }, 'Salva')].filter(Boolean);
+  openDlg(nuovo ? 'Nuovo sito' : str(x0.nome), nuovo ? 'Aggiungi un sito in produzione' : [str(x0.cli), str(x0.tipo)].filter(Boolean).join(' · '), body, foot);
+}
+
 /* ---------- Progetto CRM lead (scheda CRM, separata da bacheche e pianificazione) ---------- */
 function renderCrm() {
   const box = $('crm-body'); if (!box) return;
@@ -6005,6 +6136,7 @@ function render() {
   renderBacheca();
   renderShooting();
   renderCrm();
+  renderSiti();
   renderPiano();
   renderSmart();
   renderNews();
@@ -6096,10 +6228,11 @@ async function autoGrafica() {
   } finally { agRunning = false; }
 }
 function setTab(t) {
-  S.tab = ['bacheca', 'social', 'branding', 'feedback', 'shooting', 'crm', 'piano', 'smart', 'news'].includes(t) ? t : 'home';
+  S.tab = ['bacheca', 'social', 'branding', 'feedback', 'shooting', 'siti', 'crm', 'piano', 'smart', 'news'].includes(t) ? t : 'home';
   $('home').hidden = S.tab !== 'home'; $('tab-home').setAttribute('aria-selected', String(S.tab === 'home'));
   if (S.tab === 'home') renderHome();
   try { window.scrollTo(0, 0); } catch (e) { /* niente */ }
+  $('siti').hidden = S.tab !== 'siti'; $('tab-siti').setAttribute('aria-selected', String(S.tab === 'siti'));
   $('crm').hidden = S.tab !== 'crm'; $('tab-crm').setAttribute('aria-selected', String(S.tab === 'crm'));
   $('feedback').hidden = S.tab !== 'feedback'; $('tab-feedback').setAttribute('aria-selected', String(S.tab === 'feedback'));
   try { const sel = document.querySelector('.tabs .tab[aria-selected="true"]'); if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) { /* niente */ }
@@ -6119,6 +6252,7 @@ $('tab-branding').addEventListener('click', () => setTab('branding'));
 $('tab-bacheca').addEventListener('click', () => setTab('bacheca'));
 $('tab-piano').addEventListener('click', () => setTab('piano'));
 $('tab-shooting').addEventListener('click', () => setTab('shooting'));
+$('tab-siti').addEventListener('click', () => setTab('siti'));
 $('tab-crm').addEventListener('click', () => setTab('crm'));
 $('tab-feedback').addEventListener('click', () => setTab('feedback'));
 $('tab-news').addEventListener('click', () => setTab('news'));
@@ -6180,6 +6314,7 @@ async function resolveNames() {
   db.collection('modifiche').onSnapshot((q) => { S.mod = q.docs.map((d) => ({ id: d.id, ...(d.data() || {}) })); render(); if (discOpen) discOpen(); }, () => {});
   db.collection('richieste').onSnapshot((q) => { S.req = q.docs.map((d) => reqOf({ id: d.id, ...d.data() })); render(); }, () => {});
   db.collection('branding').onSnapshot((q) => { S.brand = q.docs.map((d) => ({ id: d.id, ...d.data() })); S.loaded.brand = true; done(); render(); }, fail);
+  db.collection('siti').onSnapshot((q) => { const o = {}; q.docs.forEach((d) => { o[d.id] = d.data() || {}; }); S.siti = o; renderSiti(); }, () => {});
   db.doc('progetti/crm-lead').onSnapshot((d) => { S.crm = d.exists ? d.data() : null; renderCrm(); }, () => {});
   db.collection('progetti').onSnapshot((q) => { const o = {}; q.docs.forEach((d) => { o[d.id] = d.data() || {}; }); S.progetti = o; renderCrm(); renderDocTeam(); }, () => {});
   db.collection('credenziali').onSnapshot((q) => { window.__cred = q.docs.map((d) => ({ id: d.id, ...(d.data() || {}) })); window.__credDraw && window.__credDraw(); }, () => {});
