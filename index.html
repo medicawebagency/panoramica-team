@@ -4294,7 +4294,7 @@ const COP_AVV = 10; // giorni: bollino in tabella
 const COP_REM = 10; // giorni: promemoria in bacheca di chi programma
 const copOf = (c, mk) => { const x = ((c && c.progCop) || {})[mk]; return x && typeof x === 'object' ? x : null; };
 const copEnd = (c) => Object.values((c && c.progCop) || {}).map((x) => str(x && x.d)).filter(Boolean).sort().pop() || '';
-const copChi = (c) => { const l = Object.values((c && c.progCop) || {}).filter((x) => x && x.d).sort((a, b) => str(a.d).localeCompare(str(b.d))).pop(); return (l && l.by && member(l.by) ? l.by : '') || cellOf(c, 'programmato').chi[0] || ''; };
+const copChi = (c) => { const l = Object.values((c && c.progCop) || {}).filter((x) => x && x.d).sort((a, b) => str(a.d).localeCompare(str(b.d))).pop(); return cellOf(c, 'programmato').chi[0] || (l && l.by && member(l.by) ? l.by : '') || ''; };
 // lo stato di un cliente: quanti giorni restano coperti
 function copStato(c) {
   const e = copEnd(c); const td = today();
