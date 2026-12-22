@@ -6278,8 +6278,8 @@ function renderHome() {
    presoDa/presoAt, chiusoDa/chiusoAt. Restano in alto in ogni scheda finché qualcuno non preme "Archivia". */
 const anOpen = {}, anFil = {}, anExp = {};
 const AV_TIPI = { testo: 'Testo', grafica: 'Grafica', foto: 'Foto', video: 'Video', altro: 'Altro' };
-/* a chi va una modifica del cliente: chi è assegnato; se nessuno, foto e grafica a Lisa, tutto il resto (testi, strategia, dubbi) a Camilla */
-function anChi(v) { if (v && v.presoDa && member(v.presoDa)) return v.presoDa; const t = str(v && v.tipo); return ['foto', 'grafica'].includes(t) && member('lisa') ? 'lisa' : (S.team.find((x) => x.admin) || {}).k || ''; }
+/* a chi va una modifica del cliente: chi è assegnato; se nessuno, foto, grafica e video a Lisa, tutto il resto (testi, strategia, dubbi) a Camilla */
+function anChi(v) { if (v && v.presoDa && member(v.presoDa)) return v.presoDa; const t = str(v && v.tipo); return ['foto', 'grafica', 'video'].includes(t) && member('lisa') ? 'lisa' : (S.team.find((x) => x.admin) || {}).k || ''; }
 /* modifiche dei clienti assegnate a una persona, raggruppate per cliente */
 function anPer(k) { const g = {}; arr(S.ann).filter((a) => a.stato !== 'chiuso').forEach((a) => anVoci(a).forEach((v) => { if (!v.fatto && anChi(v) === k) { const c = str(a.cliente) || 'Cliente'; (g[c] = g[c] || { a, vs: [] }).vs.push(v); } })); return Object.entries(g).sort((x, y) => x[0].localeCompare(y[0])); }
 function anGrpBox(k, compact) {
