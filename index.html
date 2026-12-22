@@ -3049,7 +3049,9 @@ async function discOnDone(it, byK) {
   const isRev = (by && by.admin) || (ref && ref === byK);
   const cur = S.disc[discId(t.key)] || {};
   if (isRev) { if (cur.stato === 'revisione' || cur.stato === 'modifica') return false; await discSave(t, { autore: str(cur.autore) || byK, fattoAt: today() }, null); return false; }
-  if (cur.stato === 'ok') return false;
+  // un OK di un mese passato (stessa fase del calendario social) non vale per il lavoro nuovo
+  const okVecchio = t.kind === 'social' && cur.stato === 'ok' && /^\d{4}-\d{2}$/.test(str(S.cfg && S.cfg.prec)) && str(cur.esitoAt || cur.fattoAt) < str(S.cfg.prec) + '-01';
+  if (cur.stato === 'ok' && !okVecchio) return false;
   if (cur.stato === 'revisione' && cur.autore === byK && cur.fattoAt === today()) return true;
   const rv = revDi(byK, t, it);
   if (rv) {
