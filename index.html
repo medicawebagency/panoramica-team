@@ -775,7 +775,7 @@ details.closed-proj summary { cursor: pointer; font-weight: 700; color: var(--mu
 .wk-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 10px 12px; background: var(--wk-h, #fbe1ea); border: 1px solid var(--wk-hl, #f3c6d4); border-radius: 14px; }
 .wk-navb { font: inherit; font-size: 13px; font-weight: 800; border: 1px solid var(--wk-line, #f1dca6); background: var(--wk-bg, #fff8dc); color: var(--ink, #0c283a); border-radius: 999px; padding: 7px 16px; cursor: pointer; } .wk-navb:hover { background: var(--wk-drop, #fff2c2); }
 .wk-navm { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; text-align: center; }
-.wk-card.prog { background: var(--wk-prog, #fff4fa); border-color: var(--wk-progl, #f0c9d8); }
+.wk-card.prog { background: var(--wk-prog, #fff4fa); border-color: var(--wk-progl, #f0c9d8); } .wk-card.prog.fin { background: #fbf1cf; border-color: #e0b93a; } .bk-fin { border-left: 4px solid #e0b93a; } .sx-riparte { font-size: 11px; font-weight: 700; color: var(--accent-ink, var(--accent)); white-space: nowrap; }
 .wk-cop > * { margin: 4px 0 8px !important; padding: 10px !important; border-radius: 12px !important; } .wk-cop h3 { font-size: 13px !important; } .wk-cop p { font-size: 12px; }
 .wk-msg { background: var(--wk-msg, #fdeef3) !important; border-color: var(--wk-msgl, #f3c3d2) !important; } .wk-msg .bk-lav, .wk-msg .ib { margin-top: 8px; } .sx-prog3h { display: grid; grid-template-columns: 1fr 0.8fr 1fr; gap: 3px; } .sx-prog3h i { font-style: normal; }
 .sx-cop { display: flex; justify-content: center; gap: 2px; align-items: center; text-align: center; height: 100%; min-height: 30px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); font: inherit; font-size: 12.5px; color: var(--ink); cursor: pointer; padding: 0 4px; }
@@ -1642,7 +1642,7 @@ function renderSocial() {
     if (cq) return h('div', { class: 'sx-prec aperto' }, h('button', { type: 'button', class: 'sx-cop sx-prec-open', title: 'Clicca per vedere a che punto è e chi deve fare cosa', 'aria-label': str(c.cliente) + ', ' + precN + ': da programmare' + (cq.urg ? ', urgente' : ''), onclick: () => dlgPrecInfo(c, cq, precMk) },
       cx && num(cx.n) ? num(cx.n) + '/' + tot + ' · da finire' : 'Da programmare', cq.urg ? h('span', { class: 'sx-urg-in', 'aria-hidden': 'true' }, ' 🔥') : null));
     return h('div', { class: 'sx-prec' },
-      h('button', { type: 'button', class: 'sx-cop' + (cx ? '' : ' vuota') + (cx && num(cx.n) >= tot ? ' tutto' : ' manca'), title: precN + (cx && num(cx.n) >= tot ? ': post programmati e fino a quando' : ': non tutti i post sono programmati'), 'aria-label': str(c.cliente) + ', ' + precN + ': ' + (cx ? num(cx.n) + ' di ' + tot + (cx.d ? ', fino al ' + fmtDay(cx.d) : '') : 'niente programmato'), onclick: () => dlgCop(c, precMk) }, (() => { const cs = copStato(c); return cs.avv && cs.e && !num((copOf(c, mkCur()) || {}).n) ? h('i', { class: 'cp-dot2', 'aria-hidden': 'true', title: cs.txt }) : null; })(), cx ? num(cx.n) + '/' + tot + (cx.d ? ' · ' + fmtDate(cx.d) : '') : precN + ' da programmare')); };
+      h('button', { type: 'button', class: 'sx-cop' + (cx ? '' : ' vuota') + (cx && num(cx.n) >= tot ? ' tutto' : ' manca'), title: precN + (cx && num(cx.n) >= tot ? ': post programmati e fino a quando' : ': non tutti i post sono programmati'), 'aria-label': str(c.cliente) + ', ' + precN + ': ' + (cx ? num(cx.n) + ' di ' + tot + (cx.d ? ', fino al ' + fmtDay(cx.d) : '') : 'niente programmato'), onclick: () => dlgCop(c, precMk) }, (() => { const cs = copStato(c); return cs.avv && cs.e && !num((copOf(c, mkCur()) || {}).n) ? h('i', { class: 'cp-dot2', 'aria-hidden': 'true', title: cs.txt }) : null; })(), cx ? (num(cx.n) >= tot ? num(cx.n) + '/' + tot : 'mancano ' + (tot - num(cx.n))) + (cx.d ? ' · ' + fmtDate(cx.d) : '') : precN + ' da programmare')); };
   const hdr = h('div', { class: 'sx-row sx-hdr' + (hasPrec ? ' has-prec' : ''), 'aria-hidden': 'true' }, h('div', { class: 'sx-cl' }, listVis.length + (listVis.length === 1 ? ' cliente' : ' clienti')), hasPrec ? h('div', { class: 'sx-ph' }, h('b', null, precN), h('span', null, 'programmati · fino al')) : null, ...FS.map((f, i) => {
     const d = vis.filter((c) => cellOf(c, f.k).s === 'done').length; const sd = str(sc[f.k]); const late = sd && daysTo(sd) < 0 && d < vis.length;
     if (f.k === 'programmato') return h('div', { class: 'sx-ph' }, h('b', null, f.n), h('span', { class: 'sx-prog3h' }, h('i', null, d + '/' + vis.length), h('i', null, 'Programmati'), h('i', null, 'Fino al')));
@@ -1669,8 +1669,8 @@ function renderSocial() {
     // Programmato diviso in tre: chi lo fa, quanti post sono programmati, fino a quando sono coperti
     { const pi = FS.findIndex((f) => f.k === 'programmato'); if (pi >= 0) { const cx = copOf(c, mkCur()); const cs = copStato(c); const tot = postOf(c);
       steps[pi] = h('div', { class: 'sx-prog3' }, steps[pi],
-        h('button', { type: 'button', class: 'sx-cop' + (cx ? '' : ' vuota') + (cx && num(cx.n) >= tot ? ' tutto' : ''), title: 'Post programmati', 'aria-label': str(c.cliente) + ', post programmati: ' + (cx ? num(cx.n) + ' di ' + tot : 'nessuno'), onclick: () => dlgCop(c, mkCur()) }, cx ? num(cx.n) + '/' + tot : '—'),
-        (hasPrec ? h('button', { type: 'button', class: 'sx-cop' + (cx && cx.d ? '' : ' vuota'), title: 'Post di ' + mkName(mkCur()) + ' coperti fino al', 'aria-label': str(c.cliente) + ', ' + mkName(mkCur()) + ' coperto fino al: ' + (cx && cx.d ? fmtDay(cx.d) : 'non ancora programmato'), onclick: () => dlgCop(c, mkCur()) }, cx && cx.d ? fmtDate(cx.d) : '—') : h('button', { type: 'button', class: 'sx-cop' + (cx ? '' : ' vuota') + (cs.avv && cs.e ? ' avv' : ''), title: 'Coperti fino al: ' + cs.txt, 'aria-label': str(c.cliente) + ', coperti fino al: ' + (cs.e ? fmtDay(cs.e) : 'non ancora programmato'), onclick: () => dlgCop(c, mkCur()) }, cs.avv && cs.e ? h('i', { class: 'cp-dot2', 'aria-hidden': 'true' }) : null, cs.e ? fmtDate(cs.e) : '—'))); } }
+        h('button', { type: 'button', class: 'sx-cop' + (cx ? '' : ' vuota') + (cx && num(cx.n) >= tot ? ' tutto' : ''), title: 'Post programmati', 'aria-label': str(c.cliente) + ', post programmati: ' + (cx ? num(cx.n) + ' di ' + tot : 'nessuno'), onclick: () => dlgCop(c, mkCur()) }, cx ? num(cx.n) + '/' + tot : (progDalC(c) ? '0/' + tot : '—')),
+        (hasPrec ? h('button', { type: 'button', class: 'sx-cop' + (cx && cx.d ? '' : ' vuota'), title: 'Post di ' + mkName(mkCur()) + ' coperti fino al', 'aria-label': str(c.cliente) + ', ' + mkName(mkCur()) + ' coperto fino al: ' + (cx && cx.d ? fmtDay(cx.d) : 'non ancora programmato'), onclick: () => dlgCop(c, mkCur()) }, cx && cx.d ? fmtDate(cx.d) : (progDalC(c) ? h('span', { class: 'sx-riparte', title: 'La programmazione di ' + mkName(mkCur()) + ' riparte ' + fmtDay(progDalC(c)) }, 'riparte ' + fmtDate(progDalC(c))) : '—')) : h('button', { type: 'button', class: 'sx-cop' + (cx ? '' : ' vuota') + (cs.avv && cs.e ? ' avv' : ''), title: 'Coperti fino al: ' + cs.txt, 'aria-label': str(c.cliente) + ', coperti fino al: ' + (cs.e ? fmtDay(cs.e) : 'non ancora programmato'), onclick: () => dlgCop(c, mkCur()) }, cs.avv && cs.e ? h('i', { class: 'cp-dot2', 'aria-hidden': 'true' }) : null, cs.e ? fmtDate(cs.e) : '—'))); } }
     return h('div', { class: 'sx-row' + (hasPrec ? ' has-prec' : '') + (finito ? ' finito' : '') + (S.who && !FS.some((f) => cellOf(c, f.k).chi.includes(S.who)) ? ' dim' : '') }, info, hasPrec ? precCell(c) : null, ...steps);
   };
   const legend = h('div', { class: 'sx-leg' }, ...['todo', 'doing', 'rev', 'mod', 'blocked', 'done'].map((k) => h('span', null, h('i', { class: 'sx-sw ' + k }), STL[k])), h('span', null, h('i', { class: 'sx-sw cur' }), 'Fase attuale'));
@@ -4305,6 +4305,10 @@ function dlgParz(c) {
 const COP_AVV = 10; // giorni: bollino in tabella
 const COP_REM = 10; // giorni: promemoria in bacheca di chi programma
 const copOf = (c, mk) => { const x = ((c && c.progCop) || {})[mk]; return x && typeof x === 'object' ? x : null; };
+/* da quando riparte la programmazione del mese in corso (data del cliente o generale) */
+const progDalC = (c) => { const x = str(c && c.progDal) || str(S.cfg && S.cfg.progDal); return /^\d{4}-\d{2}-\d{2}$/.test(x) && (x.slice(0, 7) === mkCur() || !!str(c && c.progDal)) ? x : ''; };
+/* mese prima non finito di programmare: quanti post mancano */
+const finPrec = (c) => { const mk = str(S.cfg && S.cfg.prec); if (!c || c.pausa || !/^\d{4}-\d{2}$/.test(mk)) return null; const tot = postOf(c); const n = num((copOf(c, mk) || {}).n); return n < tot ? { mk, n, tot, manca: tot - n } : null; };
 const copEnd = (c) => Object.values((c && c.progCop) || {}).map((x) => str(x && x.d)).filter(Boolean).sort().pop() || '';
 const copChi = (c) => { const l = Object.values((c && c.progCop) || {}).filter((x) => x && x.d).sort((a, b) => str(a.d).localeCompare(str(b.d))).pop(); return cellOf(c, 'programmato').chi[0] || (l && l.by && member(l.by) ? l.by : '') || ''; };
 // lo stato di un cliente: quanti giorni restano coperti
@@ -4357,6 +4361,15 @@ function copSec(cl) {
 }
 // in bacheca: i clienti da programmare per chi se ne occupa
 function copBk(m) {
+  const fl = S.social.filter((c) => copChi(c) === m.k && finPrec(c));
+  const finSec = fl.length ? h('section', { class: 'bk-lav bk-cop bk-fin', id: 'bk-s-fin' },
+    h('div', { class: 'bk-lav-h' }, h('h3', null, '🟡 Finire di programmare ' + mkName(finPrec(fl[0]).mk).toLowerCase().split(' ')[0]), h('span', { class: 'ib-n' }, String(fl.length)), h('span', { class: 'meta' }, 'urgente: post del mese prima ancora da programmare')),
+    h('ul', { class: 'mod-l' }, fl.map((c) => { const f = finPrec(c); return h('li', { class: 'mod-it' }, h('span', { class: 'mod-gi', 'aria-hidden': 'true' }, '🟡'),
+      h('button', { class: 'mod-tx', type: 'button', onclick: () => dlgCop(c, f.mk) }, h('span', { class: 'mod-t' }, h('b', null, str(c.cliente)), ' · ' + (f.manca === 1 ? 'manca 1 post' : 'mancano ' + f.manca + ' post')), h('span', { class: 'bk-meta' }, h('span', { class: 'pill attesa' }, f.n + ' di ' + f.tot + ' programmati'))), h('span')); }))) : null;
+  const cs = copBk0(m);
+  return finSec || cs ? h('div', null, finSec, cs) : null;
+}
+function copBk0(m) {
   const cl = S.social.filter((c) => !c.pausa && copChi(c) === m.k).map((c) => ({ c, st: copStato(c) })).filter((x) => x.st.e && x.st.gg <= COP_REM);
   if (!cl.length) return null;
   cl.sort((a, b) => a.st.gg - b.st.gg);
@@ -5390,6 +5403,10 @@ function renderBacheca() {
         h('div', { class: 'wk-c2' }, h('span', { class: 'wk-ctx' }, p.dal ? 'Programmazione di ' + mkName(mkCur()) + ' · si parte ' + fmtDay(p.dal) : 'Programmazione · i post coperti finiscono ' + fmtDay(p.e)), !ro() ? h('button', { class: 'wk-btn wk-visto', type: 'button', title: 'Segna quanti post hai programmato e fino a quando', onclick: () => dlgCop(p.c, mkCur()) }, '✓ Programmati') : null, sel));
       if (!ro()) { card.addEventListener('dragstart', (ev) => { try { ev.dataTransfer.setData('text/plain', key); ev.dataTransfer.effectAllowed = 'move'; } catch (er) { /* niente */ } card.classList.add('dragging'); }); card.addEventListener('dragend', () => card.classList.remove('dragging')); }
       return card; };
+    // mese prima non finito di programmare: task a parte, urgente, in cima a oggi
+    const finCard = (c) => { const f = finPrec(c); return h('li', { class: 'wk-card prog fin' },
+      h('div', { class: 'wk-c1' }, h('span', { class: 'wk-ok', 'aria-hidden': 'true' }, '🟡'), h('button', { class: 'wk-tx', type: 'button', title: 'Segna quanti post hai programmato', onclick: () => dlgCop(c, f.mk) }, h('span', { class: 'wk-cli' }, str(c.cliente)), h('span', { class: 'wk-t' }, 'Finire di programmare ' + mkName(f.mk).toLowerCase().split(' ')[0] + ' · ' + (f.manca === 1 ? 'manca 1 post' : 'mancano ' + f.manca + ' post')))),
+      h('div', { class: 'wk-c2' }, h('span', { class: 'wk-ctx' }, '🔥 Urgente · ' + f.n + ' di ' + f.tot + ' programmati'), !ro() ? h('button', { class: 'wk-btn wk-visto', type: 'button', onclick: () => dlgCop(c, f.mk) }, '✓ Programmati') : null)); };
     // modifiche, cose da sistemare e urgenze senza giorno: vanno nel calendario, ben evidenti
     const urgNopl = B.nopl.filter((it) => it.urg);
     const modL = S.mod.filter((x) => modOpen(x) && x.chi === m.k);
@@ -5430,6 +5447,7 @@ function renderBacheca() {
       const colEl = h('div', { class: 'wk-col' + (past ? ' past' : '') + (isT ? ' today' : '') },
         h('div', { class: 'wk-h' }, h('b', null, cap1(fmtDay(d)) + (isT ? ' · oggi' : '')), h('span', { class: 'meta' }, [todo.length + nX ? (todo.length + nX) + ' da fare' + (ore ? ' (' + fmtH(ore) + ')' : '') : '', done.length ? done.length + ' fatte' : ''].filter(Boolean).join(' · ') || (past ? 'niente segnato' : 'niente in programma'))),
         todo.length || nX ? h('ul', { class: 'wk-list' }, [...xSist.map((d0) => sistCard(d0, d)), ...xMods.map(modCard), ...todo.map((it) => wCard(it, isT, d))]) : null,
+        isT ? (() => { const fl = arr(S.social).filter((c) => copChi(c) === m.k && finPrec(c)); return fl.length ? h('ul', { class: 'wk-list' }, fl.map(finCard)) : null; })() : null,
         past ? null : (() => { const pl = progs.filter((p) => p.d === d); return pl.length ? h('ul', { class: 'wk-list' }, pl.map(progCard)) : null; })(),
         done.length ? h('div', { class: 'wk-done' }, h('div', { class: 'wk-dl' }, '✓ Fatte'), h('ul', { class: 'wk-list' }, done.map(wDone))) : null);
       if (!past && !ro()) {
