@@ -4379,7 +4379,10 @@ function copBk(m) {
   const annBox = anGrpBox(m.k);
   const annSec = annBox ? h('section', { class: 'bk-lav bk-cop bk-annv', id: 'bk-s-annv' },
     h('div', { class: 'bk-lav-h' }, h('h3', null, '💬 Revisione clienti'), h('span', { class: 'meta' }, 'modifiche chieste dai clienti, un blocco per cliente')), annBox) : null;
-  return finSec || annSec || cs ? h('div', null, finSec, annSec, cs) : null;
+  const attBox = anAttBox(m.k);
+  const attSec = attBox ? h('section', { class: 'bk-lav bk-cop', id: 'bk-s-att' },
+    h('div', { class: 'bk-lav-h' }, h('h3', null, '⏳ In attesa del cliente'), h('span', { class: 'meta' }, 'non dipendono da noi: non contano nelle cose di oggi. Quando arriva il materiale, «È arrivato» e tornano da fare')), attBox) : null;
+  return finSec || annSec || attSec || cs ? h('div', null, finSec, annSec, attSec, cs) : null;
 }
 function copBk0(m) {
   const cl = S.social.filter((c) => !c.pausa && copChi(c) === m.k).map((c) => ({ c, st: copStato(c) })).filter((x) => x.st.e && x.st.gg <= COP_REM);
@@ -4597,7 +4600,7 @@ function bkProgress(m, B, td, d1, d1Label, oggiList, bufMode) {
   const label = bufMode ? 'Buffer del weekend' : focusToday ? 'Oggi' : d1Label;
   const rvQ = rvPlan(m); const rvP = rvQ.L.slice(0, rvQ.n); const rvH = rvQ.h;
   let vOpen = 0, vDone = 0; const td0 = today();
-  arr(S.ann).filter((a) => a.stato !== 'chiuso').forEach((a) => anVoci(a).forEach((v) => { if (!v.fatto && anChi(v) === m.k) vOpen++; else if (v.fatto && v.fattoDa === m.k && str(v.fattoAt).slice(0, 10) === td0) vDone++; }));
+  arr(S.ann).filter((a) => a.stato !== 'chiuso').forEach((a) => anVoci(a).forEach((v) => { if (!v.fatto && !v.attesa && anChi(v) === m.k) vOpen++; else if (v.fatto && v.fattoDa === m.k && str(v.fattoAt).slice(0, 10) === td0) vDone++; }));
   const n = fatti.length + vDone, tot = n + left.length + rvP.length + vOpen; lastTot = tot;
   if (!tot) return null;
   const hDone = fatti.reduce((x, f) => x + (f.ore || 0), 0), hLeft = left.reduce((x, it) => x + (it.ore || 0), 0);
@@ -5480,6 +5483,7 @@ function renderBacheca() {
         todo.length || nX ? h('ul', { class: 'wk-list' }, [...xSist.map((d0) => sistCard(d0, d)), ...xMods.map(modCard), ...todo.map((it) => wCard(it, isT, d))]) : null,
         isT ? (() => { const fl = arr(S.social).filter((c) => finChi(c) === m.k && finPrec(c)); return fl.length ? h('ul', { class: 'wk-list' }, fl.map(finCard)) : null; })() : null,
         isT ? (() => { const bx = anGrpBox(m.k); return bx ? h('div', { class: 'rvc-wk' }, h('div', { class: 'wk-cli' }, '💬 Revisione clienti'), bx) : null; })() : null,
+        isT ? (() => { const bx = anAttBox(m.k); return bx ? h('details', { class: 'rvc-wk rvc-done' }, h('summary', null, '⏳ In attesa del cliente (' + anAttList(m.k).length + ')'), bx) : null; })() : null,
         past ? null : (() => { const pl = progs.filter((p) => p.d === d); return pl.length ? h('ul', { class: 'wk-list' }, pl.map(progCard)) : null; })(),
         done.length ? h('div', { class: 'wk-done' }, h('div', { class: 'wk-dl' }, '✓ Fatte'), h('ul', { class: 'wk-list' }, done.map(wDone))) : null);
       if (!past && !ro()) {
@@ -6313,17 +6317,17 @@ function anBar(k) {
 /* modifiche dei clienti assegnate a una persona, raggruppate per cliente */
 /* modifiche fatte da k ma non ancora mandate a Camilla */
 function anDaMandare(a, k) { if ((member(k) || {}).admin) return false; const f = anVoci(a).filter((v) => v.fatto && v.fattoDa === k); if (!f.length) return false; const last = f.map((v) => str(v.fattoAt)).sort().pop(); return !arr(a.consegne).some((c) => c.by === k && str(c.at) >= last); }
-function anPer(k) { const g = {}; arr(S.ann).filter((a) => a.stato !== 'chiuso').forEach((a) => { const c = str(a.cliente) || 'Cliente'; anVoci(a).forEach((v) => { if (!v.fatto && anChi(v) === k) (g[c] = g[c] || { a, vs: [] }).vs.push(v); }); if (!g[c] && anDaMandare(a, k)) g[c] = { a, vs: [], mandare: true }; }); return Object.entries(g).sort((x, y) => x[0].localeCompare(y[0])); }
+function anPer(k) { const g = {}; arr(S.ann).filter((a) => a.stato !== 'chiuso').forEach((a) => { const c = str(a.cliente) || 'Cliente'; anVoci(a).forEach((v) => { if (!v.fatto && !v.attesa && anChi(v) === k) (g[c] = g[c] || { a, vs: [] }).vs.push(v); }); if (!g[c] && anDaMandare(a, k)) g[c] = { a, vs: [], mandare: true }; }); return Object.entries(g).sort((x, y) => x[0].localeCompare(y[0])); }
 const rvcOpen = {};
 /* consegna delle modifiche del cliente: link, tempo, va in revisione a Camilla e il tempo si somma al lavoro sul cliente */
 function dlgConsegnaRc(a, k) {
   const me = member(k) || { k, nome: k };
   const mie = anVoci(a).filter((v) => anChi({ ...v, fatto: false }) === k);
-  const fatte = mie.filter((v) => v.fatto), aperte = mie.filter((v) => !v.fatto);
+  const fatte = mie.filter((v) => v.fatto), aperte = mie.filter((v) => !v.fatto && !v.attesa);
   const fLink = h('input', { type: 'url', placeholder: 'Link del lavoro (Drive, Canva…)' });
   const fOre = durIn(0, null, { chips: [0.25, 0.5, 1, 2] });
   const fNota = h('textarea', { rows: '2', placeholder: 'Una nota per Camilla (facoltativa)' });
-  const lista = h('ul', { class: 'rvc-ul' }, mie.map((v) => h('li', null, h('span', null, v.fatto ? '✅' : '⬜'), h('span', { class: 'avv-tag avv-tag--' + (AV_TIPI[v.tipo] ? v.tipo : 'altro') }, AV_TIPI[v.tipo] || 'Altro'), h('div', { class: 'rvc-c' }, str(v.cosa)))));
+  const lista = h('ul', { class: 'rvc-ul' }, mie.map((v) => h('li', null, h('span', null, v.fatto ? '✅' : v.attesa ? '⏳' : '⬜'), h('span', { class: 'avv-tag avv-tag--' + (AV_TIPI[v.tipo] ? v.tipo : 'altro') }, AV_TIPI[v.tipo] || 'Altro'), h('div', { class: 'rvc-c' }, str(v.cosa)))));
   openDlg('Manda a Camilla · ' + str(a.cliente), aperte.length ? 'Modifiche chieste dal cliente' : '✅ Hai fatto tutte le tue modifiche', [
     lista,
     aperte.length ? h('p', { class: 'meta' }, 'Quelle non spuntate restano aperte nella tua bacheca. Se le hai fatte, spuntale prima di mandare.') : null,
@@ -6373,12 +6377,29 @@ function anGrpBox(k) {
           h('button', { class: 'btn sm' + (op ? '' : ' primary'), type: 'button', onclick: () => { rvcOpen[k + '|' + cli] = !op; renderBacheca(); } }, op ? 'Chiudi' : 'Vedi le modifiche'))),
       op ? h('ul', { class: 'avv-vl' }, vs.map((v) => { const dk = 'd|' + a.id + '/' + v.id; const tipo = AV_TIPI[v.tipo] ? v.tipo : 'altro';
         return h('li', { class: 'avv-v' },
-          h('input', { type: 'checkbox', class: 'avv-ck', disabled: ro(), 'aria-label': 'Segna come fatta: ' + str(v.cosa), onchange: (e) => { if (e.target.checked) anSetVoce(a, v.id, { fatto: true, fattoDa: k, fattoAt: new Date().toISOString() }).then(() => { renderBacheca(); const cur = arr(S.ann).find((x) => x.id === a.id) || a; if (!(member(k) || {}).admin && !anVoci(cur).some((z) => !z.fatto && anChi(z) === k)) { dlgConsegnaRc(cur, k); return; } toastUndo('Modifica fatta ✓', () => anSetVoce(a, v.id, { fatto: false, fattoDa: '', fattoAt: '' }).then(() => renderBacheca())); }); } }),
+          h('input', { type: 'checkbox', class: 'avv-ck', disabled: ro(), 'aria-label': 'Segna come fatta: ' + str(v.cosa), onchange: (e) => { if (e.target.checked) anSetVoce(a, v.id, { fatto: true, fattoDa: k, fattoAt: new Date().toISOString() }).then(() => { renderBacheca(); const cur = arr(S.ann).find((x) => x.id === a.id) || a; if (!(member(k) || {}).admin && !anVoci(cur).some((z) => !z.fatto && !z.attesa && anChi(z) === k)) { dlgConsegnaRc(cur, k); return; } toastUndo('Modifica fatta ✓', () => anSetVoce(a, v.id, { fatto: false, fattoDa: '', fattoAt: '' }).then(() => renderBacheca())); }); } }),
           h('span', { class: 'avv-tag avv-tag--' + tipo }, AV_TIPI[tipo]),
           h('div', { class: 'avv-vb' }, str(v.post) ? h('p', { class: 'avv-vp' }, str(v.post)) : null, h('p', { class: 'avv-vc' }, str(v.cosa)), rvcOpen[dk] && v.dettaglio ? h('pre', { class: 'avv-txt avv-txt--sm' }, v.dettaglio) : null),
-          h('div', { class: 'avv-vr' }, v.dettaglio ? h('button', { class: 'avv-link', type: 'button', onclick: () => { rvcOpen[dk] = !rvcOpen[dk]; renderBacheca(); } }, rvcOpen[dk] ? 'Chiudi' : 'Parole del cliente') : null)); })) : null,
+          h('div', { class: 'avv-vr' }, v.dettaglio ? h('button', { class: 'avv-link', type: 'button', onclick: () => { rvcOpen[dk] = !rvcOpen[dk]; renderBacheca(); } }, rvcOpen[dk] ? 'Chiudi' : 'Parole del cliente') : null,
+            ro() ? null : h('button', { class: 'avv-link', type: 'button', title: 'Non dipende da noi: aspettiamo materiale dal cliente. Esce dalle cose di oggi finché non arriva', onclick: () => anAttesa(a, v, true, k) }, '⏳ Aspettiamo il cliente'))); })) : null,
       op ? (() => { const done = anVoci(a).filter((v) => v.fatto && anChi({ ...v, fatto: false }) === k); return done.length ? h('details', { class: 'rvc-done' }, h('summary', null, 'Già fatte'), h('ul', { class: 'avv-vl' }, done.map((v) => h('li', { class: 'avv-v is-done' }, h('span'), h('span', { class: 'avv-tag avv-tag--' + (AV_TIPI[v.tipo] ? v.tipo : 'altro') }, AV_TIPI[v.tipo] || 'Altro'), h('div', { class: 'avv-vb' }, h('p', { class: 'avv-vc' }, str(v.cosa))), ro() ? null : h('div', { class: 'avv-vr' }, h('button', { class: 'avv-link', type: 'button', onclick: () => anSetVoce(a, v.id, { fatto: false, fattoDa: '', fattoAt: '' }).then(() => { renderBacheca(); toast('Riaperta: torna tra le modifiche da fare'); }) }, '↩ Riapri')))))) : null; })() : null);
   }));
+}
+// Modifiche in attesa del cliente (es. una foto nuova che deve mandare): escono da quelle di oggi finché il materiale non arriva
+function anAttesa(a, v, on, k) {
+  const patch = on ? { attesa: true, attesaAt: new Date().toISOString(), attesaDa: anWho() } : { attesa: false, attesaAt: '', arrivatoAt: new Date().toISOString(), arrivatoDa: anWho() };
+  return anSetVoce(a, v.id, patch).then(() => { renderBacheca(); try { renderAnnunci(); } catch (e) { /* niente */ }
+    if (on) toastUndo('Spostata in «In attesa del cliente»', () => anSetVoce(a, v.id, { attesa: false, attesaAt: '' }).then(() => renderBacheca()));
+    else { const chi = anChi(v); toast('Arrivato: la modifica torna tra le cose da fare oggi' + (chi && chi !== k ? ' di ' + anName(chi) : ''));
+      const me = meMember(); if (chi && (!me || me.k !== chi)) { try { notifyTag([chi], 'È arrivato il materiale del cliente ' + str(a.cliente) + ': ' + str(v.cosa), { cli: str(a.cliente), t: 'Modifiche del cliente' }); } catch (e) { /* niente */ } } } });
+}
+function anAttList(k) { const L = []; arr(S.ann).filter((a) => a.stato !== 'chiuso').forEach((a) => anVoci(a).forEach((v) => { if (!v.fatto && v.attesa && anChi(v) === k) L.push({ a, v }); })); return L.sort((x, y) => str(x.a.cliente).localeCompare(str(y.a.cliente))); }
+function anAttBox(k) {
+  const L = anAttList(k); if (!L.length) return null;
+  return h('ul', { class: 'avv-vl' }, L.map(({ a, v }) => { const tipo = AV_TIPI[v.tipo] ? v.tipo : 'altro';
+    return h('li', { class: 'avv-v' }, h('span', { 'aria-hidden': 'true' }, '⏳'), h('span', { class: 'avv-tag avv-tag--' + tipo }, AV_TIPI[tipo]),
+      h('div', { class: 'avv-vb' }, h('p', { class: 'avv-vp' }, h('b', null, str(a.cliente)), str(v.post) ? ' · ' + str(v.post) : ''), h('p', { class: 'avv-vc' }, str(v.cosa)), v.attesaAt ? h('p', { class: 'meta', style: 'margin:0' }, 'In attesa dal ' + fmtDay(str(v.attesaAt).slice(0, 10))) : null),
+      h('div', { class: 'avv-vr' }, ro() ? null : h('button', { class: 'btn sm', type: 'button', title: 'Il cliente ha mandato il materiale: la modifica torna tra quelle da fare oggi', onclick: () => anAttesa(a, v, false, k) }, '📥 È arrivato'))); }));
 }
 function anWho() { const m = meMember(); return (m && m.k) || myName || 'qualcuno'; }
 function anName(k) { const m = member(k); return m ? m.nome : str(k); }
@@ -6436,6 +6457,8 @@ function renderAnnunci() {
         h('p', { class: 'avv-vc' }, str(v.cosa)),
         anOpen[k] && v.dettaglio ? h('pre', { class: 'avv-txt avv-txt--sm' }, v.dettaglio) : null),
       h('div', { class: 'avv-vr' },
+        !v.fatto && v.attesa ? h('span', { class: 'pill attesa' }, '⏳ In attesa del cliente') : null,
+        !v.fatto && !ro() ? h('button', { class: 'avv-link', type: 'button', title: v.attesa ? 'Il cliente ha mandato il materiale: torna da fare oggi' : 'Aspettiamo materiale dal cliente: esce dalle cose di oggi', onclick: () => anAttesa(a, v, !v.attesa, anWho()) }, v.attesa ? '📥 È arrivato' : '⏳ Aspettiamo il cliente') : null,
         v.fatto ? h('span', { class: 'avv-who' }, 'Fatto' + (v.fattoDa ? ' · ' + anName(v.fattoDa) : ''))
           : ro() ? (anChi(v) ? h('span', { class: 'avv-who' }, av(anChi(v), true), ' ', anName(anChi(v))) : null)
           : h('span', { class: 'avv-who avv-asg' }, anChi(v) ? av(anChi(v), true) : null,
