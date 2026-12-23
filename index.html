@@ -6304,20 +6304,20 @@ function dlgConsegnaRc(a, k) {
   const mie = anVoci(a).filter((v) => anChi({ ...v, fatto: false }) === k);
   const fatte = mie.filter((v) => v.fatto), aperte = mie.filter((v) => !v.fatto);
   const fLink = h('input', { type: 'url', placeholder: 'Link del lavoro (Drive, Canva…)' });
-  const fOre = h('input', { type: 'number', min: '0.25', step: '0.25', placeholder: 'Es. 1,5' });
+  const fOre = durIn(0, null, { chips: [0.25, 0.5, 1, 2] });
   const fNota = h('textarea', { rows: '2', placeholder: 'Una nota per Camilla (facoltativa)' });
   const lista = h('ul', { class: 'rvc-ul' }, mie.map((v) => h('li', null, h('span', null, v.fatto ? '✅' : '⬜'), h('span', { class: 'avv-tag avv-tag--' + (AV_TIPI[v.tipo] ? v.tipo : 'altro') }, AV_TIPI[v.tipo] || 'Altro'), h('div', { class: 'rvc-c' }, str(v.cosa)))));
   openDlg('Manda a Camilla · ' + str(a.cliente), aperte.length ? 'Modifiche chieste dal cliente' : '✅ Hai fatto tutte le tue modifiche', [
     lista,
     aperte.length ? h('p', { class: 'meta' }, 'Quelle non spuntate restano aperte nella tua bacheca. Se le hai fatte, spuntale prima di mandare.') : null,
     field('Link del lavoro (facoltativo)', fLink, 'Se c\'è, Camilla apre subito quello che hai fatto'),
-    field('Tempo impiegato (ore)', fOre, 'Si somma al tempo di grafica, foto e video del cliente'),
+    field('Tempo impiegato', fOre, 'Si somma al tempo di grafica, foto e video del cliente'),
     field('Nota', fNota)], [
     h('button', { class: 'btn', type: 'button', onclick: closeDlg }, 'Annulla'),
     h('button', { class: 'btn primary', type: 'button', onclick: async () => {
-      const link = fLink.value.trim(); const ore = Math.round(num(fOre.value) * 4) / 4;
+      const link = fLink.value.trim(); const ore = Math.round(fOre.get() * 100) / 100;
       if (link && !/^https?:\/\//i.test(link)) { fLink.focus(); toast('Il link deve iniziare con https://'); return; }
-      if (!ore) { fOre.focus(); toast('Scrivi quanto tempo ci hai messo'); return; }
+      if (!ore) { fOre.focusIn(); toast('Scrivi quanto tempo ci hai messo'); return; }
       const td = today(); const now = new Date().toISOString();
       const soc = arr(S.social).find((c) => str(c.cliente).toLowerCase() === str(a.cliente).toLowerCase() || str(a.cliente).toLowerCase().includes(str(c.cliente).toLowerCase().split(' ')[0]));
       const id = ('rc-' + slug(str(a.cliente)) + '-' + k + '-' + Date.now().toString(36)).slice(0, 80);
@@ -6336,7 +6336,7 @@ function dlgConsegnaRc(a, k) {
       closeDlg(); renderBacheca(); toast('Mandate a Camilla ✓ Le trova tra le revisioni da fare');
       try { notifyTag([(S.team.find((x) => x.admin) || {}).k].filter(Boolean), me.nome + ' ha fatto le modifiche del cliente ' + str(a.cliente) + ': sono da rivedere', { cli: str(a.cliente), t: 'Modifiche del cliente' }); } catch (e) { /* niente */ }
     } }, '🏁 Manda a Camilla')]);
-  fOre.focus();
+  fOre.focusIn();
 }
 function anGrpBox(k) {
   const G = anPer(k); if (!G.length) return null;
