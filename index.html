@@ -4600,7 +4600,7 @@ function bkProgress(m, B, td, d1, d1Label, oggiList, bufMode) {
   const label = bufMode ? 'Buffer del weekend' : focusToday ? 'Oggi' : d1Label;
   const rvQ = rvPlan(m); const rvP = rvQ.L.slice(0, rvQ.n); const rvH = rvQ.h;
   let vOpen = 0, vDone = 0; const td0 = today();
-  arr(S.ann).filter((a) => a.stato !== 'chiuso').forEach((a) => anVoci(a).forEach((v) => { if (!v.fatto && !v.attesa && anChi(v) === m.k) vOpen++; else if (v.fatto && v.fattoDa === m.k && str(v.fattoAt).slice(0, 10) === td0) vDone++; }));
+  arr(S.ann).filter((a) => a.stato !== 'chiuso').forEach((a) => anVoci(a).forEach((v) => { if (!v.fatto && !v.attesa && !anSosp(a) && anChi(v) === m.k) vOpen++; else if (v.fatto && v.fattoDa === m.k && str(v.fattoAt).slice(0, 10) === td0) vDone++; }));
   const n = fatti.length + vDone, tot = n + left.length + rvP.length + vOpen; lastTot = tot;
   if (!tot) return null;
   const hDone = fatti.reduce((x, f) => x + (f.ore || 0), 0), hLeft = left.reduce((x, it) => x + (it.ore || 0), 0);
@@ -5483,7 +5483,7 @@ function renderBacheca() {
         todo.length || nX ? h('ul', { class: 'wk-list' }, [...xSist.map((d0) => sistCard(d0, d)), ...xMods.map(modCard), ...todo.map((it) => wCard(it, isT, d))]) : null,
         isT ? (() => { const fl = arr(S.social).filter((c) => finChi(c) === m.k && finPrec(c)); return fl.length ? h('ul', { class: 'wk-list' }, fl.map(finCard)) : null; })() : null,
         isT ? (() => { const bx = anGrpBox(m.k); return bx ? h('div', { class: 'rvc-wk' }, h('div', { class: 'wk-cli' }, '💬 Revisione clienti'), bx) : null; })() : null,
-        isT ? (() => { const bx = anAttBox(m.k); return bx ? h('details', { class: 'rvc-wk rvc-done' }, h('summary', null, '⏳ In attesa del cliente (' + anAttList(m.k).length + ')'), bx) : null; })() : null,
+        isT ? (() => { const bx = anAttBox(m.k); return bx ? h('details', { class: 'rvc-wk rvc-done' }, h('summary', null, '⏳ In attesa del cliente (' + (anAttList(m.k).length + anSospList(m.k).length) + ')'), bx) : null; })() : null,
         past ? null : (() => { const pl = progs.filter((p) => p.d === d); return pl.length ? h('ul', { class: 'wk-list' }, pl.map(progCard)) : null; })(),
         done.length ? h('div', { class: 'wk-done' }, h('div', { class: 'wk-dl' }, '✓ Fatte'), h('ul', { class: 'wk-list' }, done.map(wDone))) : null);
       if (!past && !ro()) {
@@ -6317,7 +6317,7 @@ function anBar(k) {
 /* modifiche dei clienti assegnate a una persona, raggruppate per cliente */
 /* modifiche fatte da k ma non ancora mandate a Camilla */
 function anDaMandare(a, k) { if ((member(k) || {}).admin) return false; const f = anVoci(a).filter((v) => v.fatto && v.fattoDa === k); if (!f.length) return false; const last = f.map((v) => str(v.fattoAt)).sort().pop(); return !arr(a.consegne).some((c) => c.by === k && str(c.at) >= last); }
-function anPer(k) { const g = {}; arr(S.ann).filter((a) => a.stato !== 'chiuso').forEach((a) => { const c = str(a.cliente) || 'Cliente'; anVoci(a).forEach((v) => { if (!v.fatto && !v.attesa && anChi(v) === k) (g[c] = g[c] || { a, vs: [] }).vs.push(v); }); if (!g[c] && anDaMandare(a, k)) g[c] = { a, vs: [], mandare: true }; }); return Object.entries(g).sort((x, y) => x[0].localeCompare(y[0])); }
+function anPer(k) { const g = {}; arr(S.ann).filter((a) => a.stato !== 'chiuso' && !anSosp(a)).forEach((a) => { const c = str(a.cliente) || 'Cliente'; anVoci(a).forEach((v) => { if (!v.fatto && !v.attesa && anChi(v) === k) (g[c] = g[c] || { a, vs: [] }).vs.push(v); }); if (!g[c] && anDaMandare(a, k)) g[c] = { a, vs: [], mandare: true }; }); return Object.entries(g).sort((x, y) => x[0].localeCompare(y[0])); }
 const rvcOpen = {};
 /* consegna delle modifiche del cliente: link, tempo, va in revisione a Camilla e il tempo si somma al lavoro sul cliente */
 function dlgConsegnaRc(a, k) {
@@ -6371,9 +6371,10 @@ function anGrpBox(k) {
       h('div', { class: 'avv-top' },
         h('button', { class: 'avv-hd rvc-hd', type: 'button', 'aria-expanded': String(op), onclick: () => { rvcOpen[k + '|' + cli] = !op; renderBacheca(); } },
           h('span', { class: 'avv-k' }, 'Modifiche del cliente'), h('span', { class: 'avv-t' }, cli),
-          h('span', { class: 'rvc-tipi' }, tipi.map((t) => h('span', { class: 'avv-tag avv-tag--' + t }, AV_TIPI[t])))),
+          h('span', { class: 'rvc-tipi' }, tipi.map((t) => h('span', { class: 'avv-tag avv-tag--' + t }, AV_TIPI[t]))), anDaVedere(a) ? h('span', { class: 'meta' }, 'Il cliente deve ancora vedere ' + anDaVedere(a) + ' post') : null),
         h('div', { class: 'avv-acts' }, anIsRev(a) ? h('a', { class: 'btn sm', href: a.link, target: '_blank', rel: 'noopener' }, 'Apri la revisione ↗') : null,
           !ro() && !(member(k) || {}).admin ? h('button', { class: 'btn sm', type: 'button', title: 'Manda a Camilla le modifiche fatte, con link e tempo', onclick: () => dlgConsegnaRc(a, k) }, '🏁 Manda a Camilla') : null,
+          !ro() ? h('button', { class: 'btn sm', type: 'button', title: 'Il cliente non ha ancora rivisto tutto il calendario: metti in pausa tutte le sue modifiche e falle in una volta sola quando ha finito', onclick: () => anSospSet(a, true) }, '⏸ Il cliente non ha finito') : null,
           h('button', { class: 'btn sm' + (op ? '' : ' primary'), type: 'button', onclick: () => { rvcOpen[k + '|' + cli] = !op; renderBacheca(); } }, op ? 'Chiudi' : 'Vedi le modifiche'))),
       op ? h('ul', { class: 'avv-vl' }, vs.map((v) => { const dk = 'd|' + a.id + '/' + v.id; const tipo = AV_TIPI[v.tipo] ? v.tipo : 'altro';
         return h('li', { class: 'avv-v' },
@@ -6393,13 +6394,34 @@ function anAttesa(a, v, on, k) {
     else { const chi = anChi(v); toast('Arrivato: la modifica torna tra le cose da fare oggi' + (chi && chi !== k ? ' di ' + anName(chi) : ''));
       const me = meMember(); if (chi && (!me || me.k !== chi)) { try { notifyTag([chi], 'È arrivato il materiale del cliente ' + str(a.cliente) + ': ' + str(v.cosa), { cli: str(a.cliente), t: 'Modifiche del cliente' }); } catch (e) { /* niente */ } } } });
 }
-function anAttList(k) { const L = []; arr(S.ann).filter((a) => a.stato !== 'chiuso').forEach((a) => anVoci(a).forEach((v) => { if (!v.fatto && v.attesa && anChi(v) === k) L.push({ a, v }); })); return L.sort((x, y) => str(x.a.cliente).localeCompare(str(y.a.cliente))); }
+// Revisione del cliente non ancora finita: tutte le sue modifiche aspettano, per farle in una volta sola. Un nuovo invio del cliente la riapre da solo
+function anSosp(a) { return !!(a && a.sospesa) && !(str(a.at) > str(a.sospesaAt)); }
+function anSospSet(a, on) {
+  const patch = on ? { sospesa: true, sospesaAt: new Date().toISOString(), sospesaDa: anWho() } : { sospesa: false, sospesaAt: '', ripresaAt: new Date().toISOString(), ripresaDa: anWho() };
+  S.ann = arr(S.ann).map((x) => (x.id === a.id ? { ...x, ...patch } : x));
+  return save('annunci/' + a.id, patch).then(() => { renderBacheca(); try { renderAnnunci(); } catch (e) { /* niente */ }
+    if (on) toastUndo('Messa in attesa: il cliente non ha finito la revisione', () => anSospSet(a, false));
+    else { toast('Revisione finita: le modifiche tornano da fare oggi');
+      const me = meMember(); const chi = [...new Set(anVoci(a).filter((v) => !v.fatto).map(anChi))].filter((x) => x && (!me || x !== me.k));
+      if (chi.length) { try { notifyTag(chi, str(a.cliente) + ' ha finito la revisione del calendario: le modifiche sono da fare', { cli: str(a.cliente), t: 'Modifiche del cliente' }); } catch (e) { /* niente */ } } } });
+}
+const anDaVedere = (a) => { const m = /(\d+)\s+da vedere/.exec(str(a && a.sintesi)); return m ? Number(m[1]) : 0; };
+function anAttList(k) { const L = []; arr(S.ann).filter((a) => a.stato !== 'chiuso').forEach((a) => anVoci(a).forEach((v) => { if (!v.fatto && v.attesa && !anSosp(a) && anChi(v) === k) L.push({ a, v }); })); return L.sort((x, y) => str(x.a.cliente).localeCompare(str(y.a.cliente))); }
+function anSospList(k) { return arr(S.ann).filter((a) => a.stato !== 'chiuso' && anSosp(a) && anVoci(a).some((v) => !v.fatto && anChi(v) === k)); }
 function anAttBox(k) {
-  const L = anAttList(k); if (!L.length) return null;
-  return h('ul', { class: 'avv-vl' }, L.map(({ a, v }) => { const tipo = AV_TIPI[v.tipo] ? v.tipo : 'altro';
+  const L = anAttList(k); const SL = anSospList(k); if (!L.length && !SL.length) return null;
+  const sosp = SL.map((a) => { const vs = anVoci(a).filter((v) => !v.fatto && anChi(v) === k); const dk = 's|' + a.id;
+    return h('article', { class: 'avv rvc-card' }, h('div', { class: 'avv-top' },
+      h('div', { class: 'avv-hd' }, h('span', { class: 'avv-k' }, '⏸ Revisione non ancora finita dal cliente'), h('span', { class: 'avv-t' }, str(a.cliente)),
+        h('span', { class: 'meta' }, vs.length + (vs.length === 1 ? ' modifica tua' : ' modifiche tue') + ' in pausa' + (anDaVedere(a) ? ' · il cliente deve ancora vedere ' + anDaVedere(a) + ' post' : '') + ' · si riapre da sola quando il cliente rimanda la revisione')),
+      h('div', { class: 'avv-acts' }, anIsRev(a) ? h('a', { class: 'btn sm', href: a.link, target: '_blank', rel: 'noopener' }, 'Apri la revisione ↗') : null,
+        h('button', { class: 'btn sm', type: 'button', onclick: () => { rvcOpen[dk] = !rvcOpen[dk]; renderBacheca(); } }, rvcOpen[dk] ? 'Chiudi' : 'Vedi le modifiche'),
+        ro() ? null : h('button', { class: 'btn sm primary', type: 'button', title: 'Il cliente ha finito di rivedere tutto il calendario: le modifiche tornano da fare oggi', onclick: () => anSospSet(a, false) }, '✅ Il cliente ha finito'))),
+      rvcOpen[dk] ? h('ul', { class: 'avv-vl' }, vs.map((v) => { const tipo = AV_TIPI[v.tipo] ? v.tipo : 'altro'; return h('li', { class: 'avv-v' }, h('span'), h('span', { class: 'avv-tag avv-tag--' + tipo }, AV_TIPI[tipo]), h('div', { class: 'avv-vb' }, str(v.post) ? h('p', { class: 'avv-vp' }, str(v.post)) : null, h('p', { class: 'avv-vc' }, str(v.cosa))), h('span')); })) : null); });
+  return h('div', { class: 'rvc-l' }, ...sosp, L.length ? h('ul', { class: 'avv-vl' }, L.map(({ a, v }) => { const tipo = AV_TIPI[v.tipo] ? v.tipo : 'altro';
     return h('li', { class: 'avv-v' }, h('span', { 'aria-hidden': 'true' }, '⏳'), h('span', { class: 'avv-tag avv-tag--' + tipo }, AV_TIPI[tipo]),
       h('div', { class: 'avv-vb' }, h('p', { class: 'avv-vp' }, h('b', null, str(a.cliente)), str(v.post) ? ' · ' + str(v.post) : ''), h('p', { class: 'avv-vc' }, str(v.cosa)), v.attesaAt ? h('p', { class: 'meta', style: 'margin:0' }, 'In attesa dal ' + fmtDay(str(v.attesaAt).slice(0, 10))) : null),
-      h('div', { class: 'avv-vr' }, ro() ? null : h('button', { class: 'btn sm', type: 'button', title: 'Il cliente ha mandato il materiale: la modifica torna tra quelle da fare oggi', onclick: () => anAttesa(a, v, false, k) }, '📥 È arrivato'))); }));
+      h('div', { class: 'avv-vr' }, ro() ? null : h('button', { class: 'btn sm', type: 'button', title: 'Il cliente ha mandato il materiale: la modifica torna tra quelle da fare oggi', onclick: () => anAttesa(a, v, false, k) }, '📥 È arrivato'))); })) : null);
 }
 function anWho() { const m = meMember(); return (m && m.k) || myName || 'qualcuno'; }
 function anName(k) { const m = member(k); return m ? m.nome : str(k); }
@@ -6477,12 +6499,13 @@ function renderAnnunci() {
     const acts = h('div', { class: 'avv-acts' },
       a.link ? h('a', { class: 'btn' + (anIsRev(a) ? ' primary' : ''), href: a.link, target: '_blank', rel: 'noopener', title: anIsRev(a) ? 'Apre l\'anteprima con tutte le modifiche del cliente evidenziate' : '' }, anIsRev(a) ? 'Apri la revisione di ' + (str(a.nome || a.cliente).split(' ').pop() || 'cliente') + ' ↗' : 'Apri l\'anteprima ↗') : null,
       a.testo ? h('button', { class: 'btn', type: 'button', 'aria-expanded': String(!!anOpen[a.id]), onclick: () => { anOpen[a.id] = !anOpen[a.id]; renderAnnunci(); } }, anOpen[a.id] ? 'Chiudi l\'originale' : 'Testo originale') : null,
+      ro() ? null : h('button', { class: 'btn', type: 'button', title: anSosp(a) ? 'Il cliente ha finito di rivedere il calendario: le modifiche tornano da fare' : 'Il cliente non ha ancora rivisto tutto: le modifiche vanno in pausa', onclick: () => anSospSet(a, !anSosp(a)) }, anSosp(a) ? '✅ Il cliente ha finito' : '⏸ Il cliente non ha finito'),
       ro() ? null : h('button', { class: 'btn' + (!voci.length || fatte === voci.length ? ' primary' : ''), type: 'button', onclick: () => save('annunci/' + a.id, { stato: 'chiuso', chiusoDa: anWho(), chiusoAt: new Date().toISOString() }).then((ok) => { if (ok !== false) toast('Revisione archiviata'); }) }, 'Archivia'));
     const appr = arr(a.approvati).filter((x) => typeof x === 'string');
     return h('article', { class: 'avv' },
       h('div', { class: 'avv-top' },
         h('button', { class: 'avv-hd', type: 'button', 'aria-expanded': String(!!anExp[a.id]), onclick: () => { anExp[a.id] = !anExp[a.id]; renderAnnunci(); } },
-          h('span', { class: 'avv-k' }, str(a.titolo) || 'Avviso'), h('span', { class: 'avv-t' }, str(a.cliente) || ''), h('span', { class: 'avv-m' }, meta),
+          h('span', { class: 'avv-k' }, (anSosp(a) ? '⏸ In pausa: il cliente non ha finito · ' : '') + (str(a.titolo) || 'Avviso')), h('span', { class: 'avv-t' }, str(a.cliente) || ''), h('span', { class: 'avv-m' }, meta),
           voci.length ? h('span', { class: 'avv-open' }, (anExp[a.id] ? 'Nascondi' : 'Vedi') + ' le ' + voci.length + ' task · ' + fatte + ' fatte', h('i', { 'aria-hidden': 'true' }, anExp[a.id] ? ' ▴' : ' ▾')) : null),
         acts),
       !anExp[a.id] ? null : [a.riassunto ? h('p', { class: 'avv-sum' }, a.riassunto) : null,
