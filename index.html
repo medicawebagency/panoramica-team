@@ -4732,6 +4732,19 @@ function tmrBar(m, findIt, complete) {
       h('button', { class: 'btn sm', type: 'button', title: 'Ferma e azzera senza salvare', 'aria-label': 'Annulla il cronometro', onclick: () => tmrClear(m.k, t.key) }, '✕'));
   }));
 }
+// Link facoltativo del lavoro fatto: in ogni finestra di chiusura, insieme al tempo
+function linkFin(k, it) {
+  const st = 'border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px';
+  const lu = h('input', { type: 'text', inputmode: 'url', autocomplete: 'off', placeholder: 'Incolla il link (Drive, Canva, documento…)', style: st + ';flex:1;min-width:200px' });
+  const ln = h('input', { type: 'text', placeholder: 'Nome (facoltativo)', style: st + ';width:170px' });
+  const box = field('Link del lavoro (facoltativo)', h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, lu, ln), 'Se c\'è, resta salvato nell\'attività e lo vedono tutte');
+  const ok = () => { const raw = lu.value.trim(); if (raw && !normUrl(raw)) { lu.focus(); toast('Il link non è completo: incollalo intero, per esempio da Drive o Canva'); return false; } return true; };
+  const save1 = async () => { const u = lu.value.trim() ? normUrl(lu.value) : ''; if (!u) return;
+    const t = it.task && it.task.key ? it.task : (it.mia ? { key: it.key, kind: 'mio', t: str(it.t), cli: str(it.cli) } : taskFromKey(it.key, it));
+    const d = S.disc[discId(t.key)] || {};
+    await discSave(t, { link: [...arr(d.link), { u, n: ln.value.trim(), by: k, at: new Date().toISOString() }] }, { tipo: 'link', t: 'Ha aggiunto un link: ' + (ln.value.trim() || u) }); };
+  return { box, ok, save: save1 };
+}
 function dlgTempo(k, it) {
   const mine = (it.task && it.task.sess ? it.task.sess : it.sess || []).filter((z) => z.m === k).reduce((n, z) => n + z.h, 0);
   const stima = Math.round((mine || num(it.stima) || num(it.ore) || 0) * 4) / 4;
@@ -4739,14 +4752,16 @@ function dlgTempo(k, it) {
   const inp = durIn(tm ? tmH : stima, null, { chips: [0.25, 0.5, 1, 2, 3] });
   const cl = h('input', { type: 'checkbox', id: 'tm-cl' });
   const withC = TM_CLAUDE(it);
-  const c = tmCat(it);
+  const c = tmCat(it); const lk = linkFin(k, it);
   openDlg('Fatto! Quanto ci hai messo?', str(it.cli) + ' · ' + str(it.t), [
     inp,
     tm ? h('p', { class: 'hint' }, '⏱ Cronometro: ' + fmtH(tmH) + ' in focus' + (stima ? ' (in piano ' + fmtH(stima) + ')' : '') + '. Se ci hai lavorato anche senza cronometro, aggiungi quel tempo.') : stima ? h('p', { class: 'hint' }, 'In piano: ' + fmtH(stima) + '. Va bene anche un valore indicativo: serve per pianificare meglio i prossimi mesi.') : null,
-    withC ? h('label', { for: 'tm-cl', style: 'display:flex;gap:8px;align-items:center;font-size:14px;margin-top:6px' }, cl, 'Ho lavorato partendo da una bozza di Claude') : null
+    withC ? h('label', { for: 'tm-cl', style: 'display:flex;gap:8px;align-items:center;font-size:14px;margin-top:6px' }, cl, 'Ho lavorato partendo da una bozza di Claude') : null,
+    lk.box
   ], [h('button', { class: 'btn', type: 'button', onclick: () => { closeDlg(); tmrClear(k, it.key); } }, 'Salta'), h('button', { class: 'btn primary', type: 'button', onclick: async () => {
     const reale = Math.round(inp.get() * 100) / 100; if (!(reale > 0)) { inp.focusIn(); return; }
-    closeDlg(); tmrClear(k, it.key);
+    if (!lk.ok()) return;
+    closeDlg(); tmrClear(k, it.key); await lk.save();
     const id = slug(k + '-' + str(it.key || it.t)).slice(0, 60) + '-' + Date.now().toString(36);
     if (await save('tempi/' + id, { k, kind: it.kind || 'mio', cat: c.cat, nome: c.nome, post: c.post || null, cli: str(it.cli), t: str(it.t), stima, reale, claude: withC && cl.checked, d: today(), agg: stamp() }, 'set')) toast('Tempo salvato: ' + fmtH(reale));
   } }, 'Salva')]);
@@ -4782,16 +4797,18 @@ function dlgFine(k, it, completa, annulla) {
   const boxP = h('div', { hidden: true }, field(giaOggi ? 'Oggi ci ho lavorato ancora' : 'Oggi ci ho lavorato', inP, giaOggi ? 'Oggi hai già registrato ' + fmtH(giaOggi) + ': scrivi solo il tempo in più (0 se non ci hai più lavorato).' : tm ? '⏱ Dal cronometro: ' + fmtH(tmH) + '.' : null), field('Secondo me mi manca ancora', inM), field('La finisco', dd, 'Le ore che mancano vanno in quel giorno; il resto del piano si sistema da solo intorno.'));
   const seg = (v, lab) => h('button', { type: 'button', class: 'seg-b', 'aria-pressed': String(v === mode), onclick: (e) => { mode = v; seg1.setAttribute('aria-pressed', String(mode === 'tutto')); seg2.setAttribute('aria-pressed', String(mode === 'parz')); boxT.hidden = mode !== 'tutto'; boxP.hidden = mode !== 'parz'; drawLeft(); } }, lab);
   const seg1 = seg('tutto', '✓ Finita'), seg2 = seg('parz', '◐ Non ancora finita');
-  let saved = false;
+  let saved = false; const lk = linkFin(k, it);
   openDlg('Com\'è andata?', str(it.cli) + ' · ' + str(it.t), [
     canParz ? h('div', { class: 'seg' }, seg1, seg2) : null,
-    boxT, boxP, tot,
+    boxT, boxP, tot, it.linkOk ? null : lk.box,
     withC ? h('label', { for: 'fn-cl', style: 'display:flex;gap:8px;align-items:center;font-size:14px;margin-top:6px' }, cl, 'Ho lavorato partendo da una bozza di Claude') : null
   ], [h('button', { class: 'btn', type: 'button', onclick: () => closeDlg() }, 'Annulla'), h('button', { class: 'btn primary', type: 'button', onclick: async () => {
     const c = tmCat(it);
+    if (!lk.ok()) return;
     if (mode === 'tutto') {
       const oggi = Math.round(inT.get() * 100) / 100; if (!(oggi > 0)) { inT.focusIn(); return; }
       saved = true; closeDlg();
+      await lk.save();
       await completa();
       const reale = Math.round((prev + oggi) * 100) / 100;
       await save('tempi/' + slug(k + '-' + str(it.key || it.t)).slice(0, 60) + '-' + Date.now().toString(36), { k, kind: it.kind || 'mio', cat: c.cat, nome: c.nome, post: c.post || null, cli: str(it.cli), t: str(it.t), stima: Math.round((prev + stima) * 4) / 4, reale, claude: withC && cl.checked, d: td, agg: stamp() }, 'set');
@@ -4802,7 +4819,7 @@ function dlgFine(k, it, completa, annulla) {
     const oggi = Math.round(inP.get() * 100) / 100; const manca = Math.round(inM.get() * 100) / 100;
     if (!(manca > 0)) { inM.focusIn(); return; }
     const day = dd.value && dd.value >= td ? dd.value : nx;
-    saved = true; closeDlg();
+    saved = true; closeDlg(); await lk.save();
     const others = arr(t.sess).filter((z) => z.m !== k).map((z) => ({ ...z }));
     const okPrev = arr(t.sess).filter((z) => z.m === k && z.ok && z.d !== td).map((z) => ({ ...z }));
     const okToday = arr(t.sess).filter((z) => z.m === k && z.ok && z.d === td).reduce((n, z) => n + num(z.h), 0);
@@ -5067,7 +5084,7 @@ function renderBacheca() {
     if (it.rvD && it.kind === 'rv' && !it.rvMode) { dlgRvEsito(it, () => complete(it, undo), undo); return; }
     if (!it.rvD && it.kind !== 'fix' && !it.linkOk) { const tl = it.task && it.task.key ? it.task : (it.mia ? { key: it.key, kind: 'mio', t: str(it.t), cli: str(it.cli) } : taskFromKey(it.key, it)); const rv = revDi(m.k, tl, it);
       if (rv && !arr((S.disc[discId(it.key)] || {}).link).length) { dlgLinkObbl(it, tl, (member(rv) || {}).nome || 'chi rivede', () => { it.linkOk = true; complete(it, undo); }, undo); return; } }
-    if (it.mia && !it.stima && !tmrOf(m.k, it.key)) { await finish(it); return; } dlgFine(m.k, it, () => finish(it), undo); };
+    dlgFine(m.k, it, () => finish(it), undo); };
   bkCompleteRv = (dkey) => { const it = (bkTasks(m.k).out || []).find((x) => x.key === 'rv:' + dkey); if (!it || ro()) return false; complete(it); return true; };
   bkComplete = (key) => { const it = (bkTasks(m.k).out || []).find((x) => x.key === key && !x.done0); if (!it || ro()) return false; complete(it, async () => { const tt = it.task && it.task.key ? it.task : taskFromKey(it.key, it); await discSave(tt, { prog: PROG_N - 1 }); }); return true; };
   const canTmr = !ro() && (planner() || (mine && mine.k === m.k) || (!mine && !presa));
@@ -5450,7 +5467,7 @@ function renderBacheca() {
         h('div', { class: 'wk-c2' }, h('span', { class: 'wk-urg' }, '↩ Da sistemare'), wr ? h('span', { class: 'wk-ore', title: str(wr.t) }, '⏳ Aspetta il materiale di ' + (wChi || 'una collega')) : null, last && str(last.t) ? h('span', { class: 'wk-ctx' }, str(last.t).slice(0, 120)) : null, h('button', { class: 'wk-btn', type: 'button', title: 'Apri i commenti e rimandala in revisione quando hai finito', onclick: () => dlgDisc(d0.key, d0) }, 'Apri'), sSel));
       if (!ro()) { li.addEventListener('dragstart', (ev) => { try { ev.dataTransfer.setData('text/plain', sk); ev.dataTransfer.effectAllowed = 'move'; } catch (er) { /* niente */ } li.classList.add('dragging'); }); li.addEventListener('dragend', () => li.classList.remove('dragging')); }
       return li; };
-    const wDone = (x) => h('li', { class: 'wk-card done' }, h('div', { class: 'wk-c1' }, h('span', { class: 'wk-ok', 'aria-hidden': 'true' }, '✓'), h('button', { class: 'wk-tx', type: 'button', onclick: () => dlgDisc(x.key, x) }, h('span', { class: 'wk-cli' }, str(x.cli)), h('span', { class: 'wk-t' }, str(x.t)))), x.ctx || x.ore ? h('div', { class: 'wk-c2' }, x.ctx ? h('span', { class: 'wk-ctx' }, str(x.ctx)) : null, x.ore ? h('span', { class: 'wk-ore' }, fmtH(x.ore)) : null) : null);
+    const wDone = (x) => h('li', { class: 'wk-card done' }, h('div', { class: 'wk-c1' }, h('span', { class: 'wk-ok', 'aria-hidden': 'true' }, '✓'), h('button', { class: 'wk-tx', type: 'button', onclick: () => dlgDisc(x.key, x) }, h('span', { class: 'wk-cli' }, str(x.cli)), h('span', { class: 'wk-t' }, str(x.t)))), h('div', { class: 'wk-c2' }, x.ctx ? h('span', { class: 'wk-ctx' }, str(x.ctx)) : null, x.ore ? h('span', { class: 'wk-ore' }, fmtH(x.ore)) : null, !ro() && x.key ? h('button', { class: 'wk-sel', type: 'button', style: 'cursor:pointer', title: 'Aggiungi il link del lavoro fatto', onclick: () => dlgLink(taskFromKey(x.key, x)) }, arr((S.disc[discId(x.key)] || {}).link).length ? '🔗 Link ✓' : '🔗 Aggiungi link') : null));
     const wCol = (d) => { const past = d < td, isT = d === td;
       const done = arr(fattiDoc[d]).map((x) => ({ ...x, _day: d }));
       const todo0 = past ? [] : isT ? [...oggiList, ...urgNopl, ...autoL.filter((it) => it.giorno === d)] : [...(d === wk0 && !isWork(td) ? B.late : []), ...futL.filter((it) => str(it.giorno) === d), ...autoL.filter((it) => it.giorno === d)];
