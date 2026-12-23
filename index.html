@@ -4596,7 +4596,9 @@ function bkProgress(m, B, td, d1, d1Label, oggiList, bufMode) {
   const left = focusToday ? (oggiList || B.oggi) : B.dom;
   const label = bufMode ? 'Buffer del weekend' : focusToday ? 'Oggi' : d1Label;
   const rvQ = rvPlan(m); const rvP = rvQ.L.slice(0, rvQ.n); const rvH = rvQ.h;
-  const n = fatti.length, tot = n + left.length + rvP.length; lastTot = tot;
+  let vOpen = 0, vDone = 0; const td0 = today();
+  arr(S.ann).filter((a) => a.stato !== 'chiuso').forEach((a) => anVoci(a).forEach((v) => { if (!v.fatto && anChi(v) === m.k) vOpen++; else if (v.fatto && v.fattoDa === m.k && str(v.fattoAt).slice(0, 10) === td0) vDone++; }));
+  const n = fatti.length + vDone, tot = n + left.length + rvP.length + vOpen; lastTot = tot;
   if (!tot) return null;
   const hDone = fatti.reduce((x, f) => x + (f.ore || 0), 0), hLeft = left.reduce((x, it) => x + (it.ore || 0), 0);
   const pct = Math.round(100 * n / tot);
@@ -6294,6 +6296,44 @@ function anBar(k) {
 /* modifiche dei clienti assegnate a una persona, raggruppate per cliente */
 function anPer(k) { const g = {}; arr(S.ann).filter((a) => a.stato !== 'chiuso').forEach((a) => anVoci(a).forEach((v) => { if (!v.fatto && anChi(v) === k) { const c = str(a.cliente) || 'Cliente'; (g[c] = g[c] || { a, vs: [] }).vs.push(v); } })); return Object.entries(g).sort((x, y) => x[0].localeCompare(y[0])); }
 const rvcOpen = {};
+/* consegna delle modifiche del cliente: link, tempo, va in revisione a Camilla e il tempo si somma al lavoro sul cliente */
+function dlgConsegnaRc(a, k) {
+  const me = member(k) || { k, nome: k };
+  const mie = anVoci(a).filter((v) => anChi({ ...v, fatto: false }) === k);
+  const fatte = mie.filter((v) => v.fatto), aperte = mie.filter((v) => !v.fatto);
+  const fLink = h('input', { type: 'url', placeholder: 'Link del lavoro (Drive, Canva…)' });
+  const fOre = h('input', { type: 'number', min: '0.25', step: '0.25', placeholder: 'Es. 1,5' });
+  const fNota = h('textarea', { rows: '2', placeholder: 'Una nota per Camilla (facoltativa)' });
+  const lista = h('ul', { class: 'rvc-ul' }, mie.map((v) => h('li', null, h('span', null, v.fatto ? '✅' : '⬜'), h('span', { class: 'avv-tag avv-tag--' + (AV_TIPI[v.tipo] ? v.tipo : 'altro') }, AV_TIPI[v.tipo] || 'Altro'), h('div', { class: 'rvc-c' }, str(v.cosa)))));
+  openDlg('Manda a Camilla · ' + str(a.cliente), 'Modifiche chieste dal cliente', [
+    lista,
+    aperte.length ? h('p', { class: 'meta' }, 'Quelle non spuntate restano aperte nella tua bacheca. Se le hai fatte, spuntale prima di mandare.') : null,
+    field('Link del lavoro', fLink, 'Così Camilla apre subito quello che hai fatto'),
+    field('Tempo impiegato (ore)', fOre, 'Si somma al tempo di grafica, foto e video del cliente'),
+    field('Nota', fNota)], [
+    h('button', { class: 'btn', type: 'button', onclick: closeDlg }, 'Annulla'),
+    h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+      const link = fLink.value.trim(); const ore = Math.round(num(fOre.value) * 4) / 4;
+      if (link && !/^https?:\/\//i.test(link)) { fLink.focus(); toast('Il link deve iniziare con https://'); return; }
+      if (!ore) { fOre.focus(); toast('Scrivi quanto tempo ci hai messo'); return; }
+      const td = today(); const now = new Date().toISOString();
+      const soc = arr(S.social).find((c) => str(c.cliente).toLowerCase() === str(a.cliente).toLowerCase() || str(a.cliente).toLowerCase().includes(str(c.cliente).toLowerCase().split(' ')[0]));
+      const id = ('rc-' + slug(str(a.cliente)) + '-' + k + '-' + Date.now().toString(36)).slice(0, 80);
+      const elenco = (fatte.length ? fatte : mie).map((v) => '• ' + (AV_TIPI[v.tipo] || 'Altro') + ': ' + str(v.cosa)).join('\n');
+      const t = 'Modifiche del cliente fatte da ' + me.nome;
+      const ric = { at: now, chi: [k], cli: soc ? soc.id : '', cliN: str(a.cliente), desc: 'Modifiche chieste dal cliente nella revisione' + (a.mese ? ' di ' + mkName(a.mese).toLowerCase() : '') + ':\n' + elenco + (fNota.value.trim() ? '\n\nNota: ' + fNota.value.trim() : ''), due: td, link: link ? [link] : [], mese: str(a.mese) || mkCur(), obj: 'Le modifiche del cliente fatte e controllate.', sess: [{ d: td, h: ore, m: k, ok: true }], stato: 'fatta', stima: ore, t, tipo: 'grafica', urg: false, ann: a.id, agg: stamp() };
+      const disc = { key: 'r:' + id, cli: str(a.cliente), t, autore: k, stato: 'revisione', fattoAt: td, link: link ? [{ u: link, n: 'Modifiche ' + str(a.cliente), by: k, at: now }] : [], msg: [{ at: now, by: k, id: 'm' + Date.now().toString(36), tipo: 'richiesta', t: 'Ha fatto le modifiche chieste dal cliente: sono pronte da rivedere.' + (fNota.value.trim() ? ' ' + fNota.value.trim() : '') }], agg: stamp() };
+      const ok1 = await save('richieste/' + id, ric, 'set'); if (!ok1) return;
+      await save('discussioni/' + discId('r:' + id), disc, 'set');
+      await save('tempi/' + k + '-' + id, { k, kind: 'social', cat: 'cal-grafica', nome: 'Calendario · Grafica', cli: str(a.cliente), t: 'Modifiche del cliente', stima: ore, reale: ore, d: td, claude: false, agg: stamp() }, 'set');
+      await saveFatto(k, { key: 'r:' + id, t: 'Modifiche del cliente', cli: str(a.cliente), ctx: 'Mandate a Camilla', kind: 'richiesta', ore });
+      const cur = arr(S.ann).find((x) => x.id === a.id) || a;
+      await save('annunci/' + a.id, { consegne: [...arr(cur.consegne), { by: k, at: now, link, ore, voci: fatte.map((v) => v.id) }] });
+      closeDlg(); toast('Mandate a Camilla ✓ Le trova tra le revisioni da fare');
+      try { notifyTag([(S.team.find((x) => x.admin) || {}).k].filter(Boolean), me.nome + ' ha fatto le modifiche del cliente ' + str(a.cliente) + ': sono da rivedere', { cli: str(a.cliente), t: 'Modifiche del cliente' }); } catch (e) { /* niente */ }
+    } }, '🏁 Manda a Camilla')]);
+  fOre.focus();
+}
 function anGrpBox(k) {
   const G = anPer(k); if (!G.length) return null;
   return h('div', { class: 'rvc-l' }, G.map(([cli, { a, vs }]) => {
@@ -6305,14 +6345,15 @@ function anGrpBox(k) {
           h('span', { class: 'avv-k' }, 'Modifiche del cliente'), h('span', { class: 'avv-t' }, cli),
           h('span', { class: 'rvc-tipi' }, tipi.map((t) => h('span', { class: 'avv-tag avv-tag--' + t }, AV_TIPI[t])))),
         h('div', { class: 'avv-acts' }, anIsRev(a) ? h('a', { class: 'btn sm', href: a.link, target: '_blank', rel: 'noopener' }, 'Apri la revisione ↗') : null,
+          !ro() && !(member(k) || {}).admin ? h('button', { class: 'btn sm', type: 'button', title: 'Manda a Camilla le modifiche fatte, con link e tempo', onclick: () => dlgConsegnaRc(a, k) }, '🏁 Manda a Camilla') : null,
           h('button', { class: 'btn sm' + (op ? '' : ' primary'), type: 'button', onclick: () => { rvcOpen[k + '|' + cli] = !op; renderBacheca(); } }, op ? 'Chiudi' : 'Vedi le modifiche'))),
       op ? h('ul', { class: 'avv-vl' }, vs.map((v) => { const dk = 'd|' + a.id + '/' + v.id; const tipo = AV_TIPI[v.tipo] ? v.tipo : 'altro';
         return h('li', { class: 'avv-v' },
-          h('input', { type: 'checkbox', class: 'avv-ck', disabled: ro(), 'aria-label': 'Segna come fatta: ' + str(v.cosa), onchange: (e) => { if (e.target.checked) anSetVoce(a, v.id, { fatto: true, fattoDa: k, fattoAt: new Date().toISOString() }).then(() => toastUndo('Modifica fatta ✓', () => anSetVoce(a, v.id, { fatto: false, fattoDa: '', fattoAt: '' }))); } }),
+          h('input', { type: 'checkbox', class: 'avv-ck', disabled: ro(), 'aria-label': 'Segna come fatta: ' + str(v.cosa), onchange: (e) => { if (e.target.checked) anSetVoce(a, v.id, { fatto: true, fattoDa: k, fattoAt: new Date().toISOString() }).then(() => { renderBacheca(); toastUndo('Modifica fatta ✓', () => anSetVoce(a, v.id, { fatto: false, fattoDa: '', fattoAt: '' }).then(() => renderBacheca())); }); } }),
           h('span', { class: 'avv-tag avv-tag--' + tipo }, AV_TIPI[tipo]),
           h('div', { class: 'avv-vb' }, str(v.post) ? h('p', { class: 'avv-vp' }, str(v.post)) : null, h('p', { class: 'avv-vc' }, str(v.cosa)), rvcOpen[dk] && v.dettaglio ? h('pre', { class: 'avv-txt avv-txt--sm' }, v.dettaglio) : null),
           h('div', { class: 'avv-vr' }, v.dettaglio ? h('button', { class: 'avv-link', type: 'button', onclick: () => { rvcOpen[dk] = !rvcOpen[dk]; renderBacheca(); } }, rvcOpen[dk] ? 'Chiudi' : 'Parole del cliente') : null)); })) : null,
-      op ? (() => { const done = anVoci(a).filter((v) => v.fatto && anChi({ ...v, fatto: false }) === k); return done.length ? h('details', { class: 'rvc-done' }, h('summary', null, 'Già fatte'), h('ul', { class: 'avv-vl' }, done.map((v) => h('li', { class: 'avv-v is-done' }, h('span'), h('span', { class: 'avv-tag avv-tag--' + (AV_TIPI[v.tipo] ? v.tipo : 'altro') }, AV_TIPI[v.tipo] || 'Altro'), h('div', { class: 'avv-vb' }, h('p', { class: 'avv-vc' }, str(v.cosa))), ro() ? null : h('div', { class: 'avv-vr' }, h('button', { class: 'avv-link', type: 'button', onclick: () => anSetVoce(a, v.id, { fatto: false, fattoDa: '', fattoAt: '' }).then(() => toast('Riaperta: torna tra le modifiche da fare')) }, '↩ Riapri')))))) : null; })() : null);
+      op ? (() => { const done = anVoci(a).filter((v) => v.fatto && anChi({ ...v, fatto: false }) === k); return done.length ? h('details', { class: 'rvc-done' }, h('summary', null, 'Già fatte'), h('ul', { class: 'avv-vl' }, done.map((v) => h('li', { class: 'avv-v is-done' }, h('span'), h('span', { class: 'avv-tag avv-tag--' + (AV_TIPI[v.tipo] ? v.tipo : 'altro') }, AV_TIPI[v.tipo] || 'Altro'), h('div', { class: 'avv-vb' }, h('p', { class: 'avv-vc' }, str(v.cosa))), ro() ? null : h('div', { class: 'avv-vr' }, h('button', { class: 'avv-link', type: 'button', onclick: () => anSetVoce(a, v.id, { fatto: false, fattoDa: '', fattoAt: '' }).then(() => { renderBacheca(); toast('Riaperta: torna tra le modifiche da fare'); }) }, '↩ Riapri')))))) : null; })() : null);
   }));
 }
 function anWho() { const m = meMember(); return (m && m.k) || myName || 'qualcuno'; }
@@ -6321,7 +6362,10 @@ function anVoci(a) { return arr(a.voci).filter((v) => v && typeof v === 'object'
 // link della revisione del cliente (#rev= o #rz= compresso): apre l'anteprima con le sue modifiche evidenziate
 function anIsRev(a) { return /^https:\/\/[^\s]+#r(ev|z)=[A-Za-z0-9_-]+/.test(str(a && a.link)); }
 function anSetVoce(a, vid, patch) {
-  const voci = anVoci(a).map((v) => (v.id === vid ? { ...v, ...patch } : v));
+  // sempre dai dati più recenti: due spunte di seguito non si cancellano a vicenda
+  const cur = arr(S.ann).find((x) => x.id === a.id) || a;
+  const voci = anVoci(cur).map((v) => (v.id === vid ? { ...v, ...patch } : v));
+  S.ann = arr(S.ann).map((x) => (x.id === a.id ? { ...x, voci } : x));
   return save('annunci/' + a.id, { voci });
 }
 // Feedback clienti: le modifiche chieste dai clienti (dal pulsante "Il cliente chiede modifiche"), raggruppate per cliente
@@ -6597,7 +6641,7 @@ async function resolveNames() {
   db.collection('utenti').onSnapshot((q) => { const o = {}; q.docs.forEach((d) => { o[d.id] = d.data() || {}; }); S.utenti = o; render(); }, () => {});
   db.collection('bacheca').onSnapshot((q) => { const o = {}; const full = {}; q.docs.forEach((d) => { const v = d.data() || {}; full[d.id] = v; o[d.id] = v.ordine && typeof v.ordine === 'object' ? v.ordine : {}; }); S.bkOrd = o; S.bkDoc = full; S.bkReady = true; if (!sortDrag) renderBacheca(); }, () => {});
   db.collection('shooting').onSnapshot((q) => { const o = {}; q.docs.forEach((d) => { o[d.id] = d.data() || {}; }); S.shoot = o; render(); }, () => {});
-  db.collection('annunci').onSnapshot((q) => { S.ann = q.docs.map((d) => ({ id: d.id, ...(d.data() || {}) })); renderAnnunci(); }, () => {});
+  db.collection('annunci').onSnapshot((q) => { S.ann = q.docs.map((d) => ({ id: d.id, ...(d.data() || {}) })); renderAnnunci(); try { if (!$('backdrop') || $('backdrop').hidden) renderBacheca(); } catch (e) { /* niente */ } }, () => {});
   db.collection('modifiche').onSnapshot((q) => { S.mod = q.docs.map((d) => ({ id: d.id, ...(d.data() || {}) })); render(); if (discOpen) discOpen(); }, () => {});
   db.collection('richieste').onSnapshot((q) => { S.req = q.docs.map((d) => reqOf({ id: d.id, ...d.data() })); render(); }, () => {});
   db.collection('branding').onSnapshot((q) => { S.brand = q.docs.map((d) => ({ id: d.id, ...d.data() })); S.loaded.brand = true; done(); render(); }, fail);
