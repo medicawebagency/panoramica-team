@@ -5409,7 +5409,8 @@ function renderBacheca() {
       const li0 = row(it, { ordKey: isT ? td : 'wk', flat: true });
       const cb = (li0 && li0.querySelector && li0.querySelector('input[type="checkbox"]')) || h('span');
       const slit = isT && (it.carry || it.scaduta);
-      const card = h('li', { class: 'wk-card' + (it.urg ? ' urg' : ''), draggable: !ro() && it.key ? 'true' : null, 'data-key': it.key || '' },
+      const isProg = /:programmato$/.test(str(it.key));
+      const card = h('li', { class: 'wk-card' + (isProg ? ' prog' : '') + (it.urg ? ' urg' : ''), draggable: !ro() && it.key ? 'true' : null, 'data-key': it.key || '' },
         h('div', { class: 'wk-c1' }, cb, h('button', { class: 'wk-tx', type: 'button', title: 'Apri la scheda dell\'attività', onclick: () => (it.edit ? it.edit() : dlgPlan(it.task)) },
           it.mia ? null : h('span', { class: 'wk-cli' }, str(it.cli)), h('span', { class: 'wk-t' }, str(it.t)))),
         h('div', { class: 'wk-c2' }, matPill(it), it.ctx ? h('span', { class: 'wk-ctx' }, str(it.ctx)) : null,
@@ -6750,6 +6751,37 @@ async function resolveNames() {
   window.__credDraw = draw;
   const watch = () => { const home = document.getElementById('home'); if (!home) return setTimeout(watch, 500); new MutationObserver(() => { if (window.__cred && window.__cred.length && !home.querySelector('.cr-box')) draw(); }).observe(home, { childList: true }); draw(); };
   watch();
+})();
+/* Bozza degli aggiornamenti (dal 23/12/2026): se una revisione in annunci ha il campo «bozza» (link dell'anteprima per il team),
+   accanto a «Apri la revisione» compare «Vedi la bozza ↗». La prepara il controllo orario quando il team ha chiuso le mini task. */
+(function () {
+  const st = document.createElement('style');
+  st.textContent = '.bz-b{display:inline-flex;align-items:center;gap:6px;margin:6px 0 0 8px;padding:6px 12px;border-radius:999px;background:#b66956;color:#fff!important;font-weight:700;font-size:13px;text-decoration:none}.bz-b:hover{filter:brightness(1.08)}.bz-n{display:block;margin:6px 0 0;font-size:12.5px;color:var(--muted)}';
+  document.head.appendChild(st);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let busy = false;
+  function draw() {
+    if (busy) return; busy = true;
+    try {
+      const L = (typeof S !== 'undefined' && Array.isArray(S.ann)) ? S.ann : [];
+      L.forEach((a) => {
+        if (!a || a.stato === 'chiuso' || typeof a.bozza !== 'string' || !/^https:\/\//.test(a.bozza) || !a.link) return;
+        const as = [...document.querySelectorAll('a')].filter((x) => x.getAttribute('href') === a.link && !x.closest('li'));
+        as.forEach((x) => {
+          if (x.nextElementSibling && x.nextElementSibling.classList.contains('bz-b')) return;
+          const b = document.createElement('a'); b.className = 'bz-b'; b.href = a.bozza; b.target = '_blank'; b.rel = 'noopener';
+          b.innerHTML = 'Vedi la bozza ↗';
+          b.title = 'Gli aggiornamenti preparati dal team, prima che li veda il cliente';
+          x.after(b);
+          if (a.bozzaNota) { const n = document.createElement('span'); n.className = 'bz-n'; n.innerHTML = esc(a.bozzaNota); b.after(n); }
+        });
+      });
+    } catch (e) { /* niente */ }
+    busy = false;
+  }
+  let t = null;
+  new MutationObserver(() => { clearTimeout(t); t = setTimeout(draw, 120); }).observe(document.body, { childList: true, subtree: true });
+  draw();
 })();
 </script>
 </body>
