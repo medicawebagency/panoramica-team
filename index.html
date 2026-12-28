@@ -4314,7 +4314,11 @@ const copOf = (c, mk) => { const x = ((c && c.progCop) || {})[mk]; return x && t
 /* da quando riparte la programmazione del mese in corso (data del cliente o generale) */
 const progDalC = (c) => { const x = str(c && c.progDal) || str(S.cfg && S.cfg.progDal); return /^\d{4}-\d{2}-\d{2}$/.test(x) && (x.slice(0, 7) === mkCur() || !!str(c && c.progDal)) ? x : ''; };
 /* mese prima non finito di programmare: quanti post mancano */
-const finPrec = (c) => { const mk = str(S.cfg && S.cfg.prec); if (!c || c.pausa || !/^\d{4}-\d{2}$/.test(mk)) return null; const cx = copOf(c, mk); const tot = num(cx && cx.tot) || postOf(c); const n = num(cx && cx.n); return n < tot ? { mk, n, tot, manca: tot - n } : null; };
+// programmazioni: tutte le schede uguali, «Programmare dal <giorno>»; urgente solo se mancano 4 giorni o meno
+const progUrg = (d) => !!d && Math.round((Date.parse(d + 'T12:00:00Z') - Date.parse(today() + 'T12:00:00Z')) / 864e5) <= 4;
+const progTit = (d) => (d ? 'Programmare dal ' + fmtDay(d) : 'Programmare');
+const progDalOf = (c) => { const x = str(c && c.progDal) || str(S.cfg && S.cfg.progDal); return /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : ''; };
+const finPrec = (c) => { const mk = str(S.cfg && S.cfg.prec); if (!c || c.pausa || !/^\d{4}-\d{2}$/.test(mk)) return null; const cx = copOf(c, mk); const tot = num(cx && cx.tot) || postOf(c); const n = num(cx && cx.n); return n < tot ? { mk, n, tot, manca: tot - n, dal: cx && cx.d ? addDays(cx.d, 1) : '' } : null; };
 const copEnd = (c) => Object.values((c && c.progCop) || {}).map((x) => str(x && x.d)).filter(Boolean).sort().pop() || '';
 const MC_ICO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB8AAAAbCAYAAACEP1QvAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAAEnQAABJ0Ad5mH3gAAAMlSURBVEhL7ZXdbxRVFMB/d2dnd+vSlW5nhbZE4KFLSys0JBIfIIQPCdE2lFqLBSQRHkyMD/41agTjg5AQ+eg2QJQPAywW9QEES2ujfHWlu3Z3E2rb3W3auff6QDq0w66NJKU+8Hs8Z+b8zsyce0boOz9qAEJLIVgBhsnzQujhe5rQEhDu1Pwj9ETu8ZMvAB534HnyQr4gvJAvCHPKtdZIKZFSovW/rwSlFFJKlFLuVFFKLhmtNVprPJ7Z/WmtEWL2OiwVA56Kz6SkfJpMNksylUJKxbKaairDYQzDAJdUSsmDwQSPRkaoWLyYZTXV+P1+V7XZlJT/PTrKia4Yl+NXGUqmsG2biGXR2tJM81s7eDkUQgiBEIJrP/1M95mz9Pb1kcvlWbQoSEN9Pe/veY+6aBTTLP6zKiofH8/x6ReHiPf0kMvlMU2TyclJJ9/Z0U77rlaUUhw/1cW5C98zOjaGlBK/34+UEoAVy1/lk48/Yk1j44zqTygqj50+w/FTMYaSSTZt3MDu9jYMj8FXXx/hVu9tQuXlbN28ies3bnL3/n3nrXywfx9Na17jas81TnR1k8lm6exo58ODB9wKKDXtff2/USgUiFgWbTtbqItGWRWtZWfz20SsSobTaY4e+4b+gQGklAgh2L5tC2+sf53qqipaW5ppbKgnEAjwYDDhLu9QVG4YBkIITNPE6/U6QxUI+BFCOCdACIFSCqUUXuPJdV6vF5/pc/KlKCpfXV9HWVkZw+k0352/yJ2790j8+ZCz354jk82ilCIYfImOd9pY17SWYDDIpXicW7/2Pr7nwkV6+/opFAqsXLHcXd6h6DcfGxvns0OHZw3c1NSUc3brolH27+1kXdNarv9yk88Pf8nDoSRaa3w+H7Ztw7MOHMCjkRFOxrq5dCVO6q9hbNumMhzmza2bebdtFxHLQimFEIL4Dz2cjHUz8PsfTExMECovp7FhNfs6d7Oqtva/HbWZpDMZkqkUSmmWLnmFiGVhmuZTWy2fLzCYSJDL5wlXVFBTXfXsS+Z/sV611s7EejyeksWmm51uxN10MeaUzydztzePLKj8Hz8PhNNlRRSdAAAAAElFTkSuQmCC';
 const mcIco = () => h('span', { class: 'mc-ico', title: 'Programmazione automatica con Metricool', 'aria-label': 'Metricool' }, h('img', { src: MC_ICO, alt: '' }));
@@ -5413,8 +5417,8 @@ function renderBacheca() {
       const isProg = /:programmato$/.test(str(it.key));
       const card = h('li', { class: 'wk-card' + (isProg ? ' prog' : '') + (it.urg ? ' urg' : ''), draggable: !ro() && it.key ? 'true' : null, 'data-key': it.key || '' },
         h('div', { class: 'wk-c1' }, cb, h('button', { class: 'wk-tx', type: 'button', title: 'Apri la scheda dell\'attività', onclick: () => (it.edit ? it.edit() : dlgPlan(it.task)) },
-          it.mia ? null : h('span', { class: 'wk-cli' }, str(it.cli)), h('span', { class: 'wk-t' }, str(it.t)))),
-        h('div', { class: 'wk-c2' }, matPill(it), it.ctx ? h('span', { class: 'wk-ctx' }, str(it.ctx)) : null,
+          it.mia ? null : h('span', { class: 'wk-cli' }, str(it.cli)), h('span', { class: 'wk-t' }, isProg ? progTit(progDalOf((S.social || []).find((z) => z && z.id === str(it.key).split(':')[1]))) : str(it.t)))),
+        h('div', { class: 'wk-c2' }, matPill(it), isProg ? (progUrg(progDalOf((S.social || []).find((z) => z && z.id === str(it.key).split(':')[1]))) ? h('span', { class: 'wk-ctx' }, '🔥 Urgente') : null) : it.ctx ? h('span', { class: 'wk-ctx' }, str(it.ctx)) : null,
           it.urg ? h('span', { class: 'wk-urg' }, '🔴 Urgente') : null, it.auto ? h('span', { class: 'wk-auto' }, 'messa qui in base alle ore') : null, slit ? h('span', { class: 'wk-ore' }, 'slittata') : null,
           it.ore ? h('span', { class: 'wk-ore' }, fmtH(it.ore)) : null,
           !ro() ? h('button', { class: 'wk-btn wk-fatto', type: 'button', title: 'Segna come fatta e scrivi quanto ci hai messo', onclick: () => complete(it) }, '✔ Fatto') : null,
@@ -5435,14 +5439,14 @@ function renderBacheca() {
       const sel = !ro() ? h('select', { class: 'wk-sel', 'aria-label': 'Sposta la programmazione di ' + str(p.c.cliente) }, h('option', { value: '' }, '📅 Sposta a…'), opts) : null;
       if (sel) sel.addEventListener('change', () => { if (sel.value) { sel.disabled = true; progMove(p, sel.value); } });
       const card = h('li', { class: 'wk-card prog', draggable: !ro() ? 'true' : null },
-        h('div', { class: 'wk-c1' }, h('span', { class: 'wk-ok', 'aria-hidden': 'true' }, '🗓'), h('button', { class: 'wk-tx', type: 'button', title: 'Segna quanti post hai programmato', onclick: () => dlgCop(p.c, mkCur()) }, h('span', { class: 'wk-cli' }, str(p.c.cliente)), h('span', { class: 'wk-t' }, p.dal ? 'Programmare i post dal ' + fmtDate(p.dal) : 'Programmare i post dopo il ' + fmtDate(p.e)))),
-        h('div', { class: 'wk-c2' }, h('span', { class: 'wk-ctx' }, p.dal ? 'Programmazione di ' + mkName(mkCur()) + ' · si parte ' + fmtDay(p.dal) : 'Programmazione · i post coperti finiscono ' + fmtDay(p.e)), !ro() ? h('button', { class: 'wk-btn wk-visto', type: 'button', title: 'Segna quanti post hai programmato e fino a quando', onclick: () => dlgCop(p.c, mkCur()) }, '✓ Programmati') : null, sel));
+        h('div', { class: 'wk-c1' }, h('span', { class: 'wk-ok', 'aria-hidden': 'true' }, '🗓'), h('button', { class: 'wk-tx', type: 'button', title: 'Segna quanti post hai programmato', onclick: () => dlgCop(p.c, mkCur()) }, h('span', { class: 'wk-cli' }, str(p.c.cliente)), h('span', { class: 'wk-t' }, progTit(p.dal || addDays(p.e, 1))))),
+        h('div', { class: 'wk-c2' }, progUrg(p.dal || addDays(p.e, 1)) ? h('span', { class: 'wk-ctx' }, '🔥 Urgente') : null, !ro() ? h('button', { class: 'wk-btn wk-visto', type: 'button', title: 'Segna quanti post hai programmato e fino a quando', onclick: () => dlgCop(p.c, mkCur()) }, '✓ Programmati') : null, sel));
       if (!ro()) { card.addEventListener('dragstart', (ev) => { try { ev.dataTransfer.setData('text/plain', key); ev.dataTransfer.effectAllowed = 'move'; } catch (er) { /* niente */ } card.classList.add('dragging'); }); card.addEventListener('dragend', () => card.classList.remove('dragging')); }
       return card; };
     // mese prima non finito di programmare: task a parte, urgente, in cima a oggi
     const finCard = (c) => { const f = finPrec(c); return h('li', { class: 'wk-card prog fin' },
-      h('div', { class: 'wk-c1' }, h('span', { class: 'wk-ok', 'aria-hidden': 'true' }, '🟡'), h('button', { class: 'wk-tx', type: 'button', title: 'Segna quanti post hai programmato', onclick: () => dlgCop(c, f.mk) }, h('span', { class: 'wk-cli' }, str(c.cliente)), h('span', { class: 'wk-t' }, 'Finire di programmare ' + mkName(f.mk).toLowerCase().split(' ')[0] + ' · ' + (f.manca === 1 ? 'manca 1 post' : 'mancano ' + f.manca + ' post')))),
-      h('div', { class: 'wk-c2' }, h('span', { class: 'wk-ctx' }, '🔥 Urgente · ' + f.n + ' di ' + f.tot + ' programmati'), !ro() ? h('button', { class: 'wk-btn wk-visto', type: 'button', onclick: () => dlgCop(c, f.mk) }, '✓ Programmati') : null)); };
+      h('div', { class: 'wk-c1' }, h('span', { class: 'wk-ok', 'aria-hidden': 'true' }, '🟡'), h('button', { class: 'wk-tx', type: 'button', title: 'Segna quanti post hai programmato', onclick: () => dlgCop(c, f.mk) }, h('span', { class: 'wk-cli' }, str(c.cliente)), h('span', { class: 'wk-t' }, progTit(f.dal)))),
+      h('div', { class: 'wk-c2' }, progUrg(f.dal) || !f.dal ? h('span', { class: 'wk-ctx' }, '🔥 Urgente') : null, !ro() ? h('button', { class: 'wk-btn wk-visto', type: 'button', onclick: () => dlgCop(c, f.mk) }, '✓ Programmati') : null)); };
     // modifiche, cose da sistemare e urgenze senza giorno: vanno nel calendario, ben evidenti
     const urgNopl = B.nopl.filter((it) => it.urg);
     const modL = S.mod.filter((x) => modOpen(x) && x.chi === m.k);
