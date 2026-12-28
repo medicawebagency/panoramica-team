@@ -2245,7 +2245,8 @@ function wkTema(k) {
 const capOf = (k) => { const m = member(k) || {}; return Math.max(1, (num(m.ore) || 6) - num(m.oreRev)); };
 // tempo indicativo di una revisione: mezz'ora per calendari e branding, un quarto d'ora per il resto
 const rvOre = (t) => { const tt = str(t && t.t).toLowerCase(); return (t && (t.kind === 'ant' || t.kind === 'brand')) || /calendario/.test(tt) ? 0.5 : 0.25; };
-const rvPending = (m) => Object.values(S.disc || {}).filter((d) => d && d.key && d.stato === 'revisione' && d.autore !== m.k && revTocca(d, m));
+// le revisioni rimandate a un altro giorno (rvGiorno) tornano nel conto solo quel giorno
+const rvPending = (m) => Object.values(S.disc || {}).filter((d) => d && d.key && d.stato === 'revisione' && d.autore !== m.k && revTocca(d, m) && !(str(d.rvGiorno) > today()));
 // entro quando serve ogni revisione, per non bloccare la fase dopo
 const rvSubm = (d) => { const r = [...arr(d.msg)].reverse().find((x) => x && x.tipo === 'richiesta'); return (str(d.fattoAt) || str(r && r.at) || str(d.agg && d.agg.at) || today()).slice(0, 10); };
 const rvDue = (d) => { const t0 = taskFromKey(d.key, d); const sub = rvSubm(d);
@@ -4319,7 +4320,7 @@ const MC_ICO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB8AAAAbCAYAAACEP1
 const mcIco = () => h('span', { class: 'mc-ico', title: 'Programmazione automatica con Metricool', 'aria-label': 'Metricool' }, h('img', { src: MC_ICO, alt: '' }));
 /* chi deve finire il mese prima: chi lo aveva programmato, altrimenti chi è assegnato */
 const finChi = (c) => { const mk = str(S.cfg && S.cfg.prec); const by = str(((c && c.progCop) || {})[mk] && c.progCop[mk].by); return (by && member(by) ? by : '') || (c && c.metricool ? '' : cellOf(c, 'programmato').chi[0] || ''); };
-const copChi = (c) => { if (c && c.metricool) return ''; const l = Object.values((c && c.progCop) || {}).filter((x) => x && x.d).sort((a, b) => str(a.d).localeCompare(str(b.d))).pop(); return cellOf(c, 'programmato').chi[0] || (l && l.by && member(l.by) ? l.by : '') || ''; };
+const copChi = (c) => { if (c && c.metricool) return cellOf(c, 'programmato').chi[0] || ''; const l = Object.values((c && c.progCop) || {}).filter((x) => x && x.d).sort((a, b) => str(a.d).localeCompare(str(b.d))).pop(); return cellOf(c, 'programmato').chi[0] || (l && l.by && member(l.by) ? l.by : '') || ''; };
 // lo stato di un cliente: quanti giorni restano coperti
 function copStato(c) {
   const e = copEnd(c); const td = today();
@@ -6774,6 +6775,43 @@ async function resolveNames() {
           b.title = 'Gli aggiornamenti preparati dal team, prima che li veda il cliente';
           x.after(b);
           if (a.bozzaNota) { const n = document.createElement('span'); n.className = 'bz-n'; n.innerHTML = esc(a.bozzaNota); b.after(n); }
+        });
+      });
+    } catch (e) { /* niente */ }
+    busy = false;
+  }
+  let t = null;
+  new MutationObserver(() => { clearTimeout(t); t = setTimeout(draw, 120); }).observe(document.body, { childList: true, subtree: true });
+  draw();
+})();
+/* Nuovo post (dal 28/12/2026): se una revisione in annunci ha il campo «nuovoPost» ({link, titolo, nota} o un elenco),
+   accanto a «Apri la revisione» compare il banner «✦ Nuovo post» che porta direttamente al post aggiunto nell'anteprima. */
+(function () {
+  const st = document.createElement('style');
+  st.textContent = '.np-b{display:inline-flex;align-items:center;gap:6px;margin:6px 0 0 8px;padding:6px 12px;border-radius:999px;background:#f2957c;color:#121920!important;font-weight:800;font-size:13px;text-decoration:none;box-shadow:0 0 0 2px #121920 inset}.np-b:hover{filter:brightness(1.05)}.np-n{display:block;margin:6px 0 0;font-size:12.5px;color:var(--muted)}';
+  document.head.appendChild(st);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let busy = false;
+  function draw() {
+    if (busy) return; busy = true;
+    try {
+      const L = (typeof S !== 'undefined' && Array.isArray(S.ann)) ? S.ann : [];
+      L.forEach((a) => {
+        if (!a || a.stato === 'chiuso' || !a.nuovoPost || !a.link) return;
+        const np = (Array.isArray(a.nuovoPost) ? a.nuovoPost : [a.nuovoPost]).filter((p) => p && typeof p.link === 'string' && /^https:\/\//.test(p.link));
+        if (!np.length) return;
+        const as = [...document.querySelectorAll('a')].filter((x) => x.getAttribute('href') === a.link && !x.closest('li'));
+        as.forEach((x) => {
+          let after = x;
+          while (after.nextElementSibling && /\b(bz-b|bz-n)\b/.test(after.nextElementSibling.className)) after = after.nextElementSibling;
+          if (after.nextElementSibling && after.nextElementSibling.classList.contains('np-b')) return;
+          np.slice().reverse().forEach((p) => {
+            const b = document.createElement('a'); b.className = 'np-b'; b.href = p.link; b.target = '_blank'; b.rel = 'noopener';
+            b.innerHTML = '✦ Nuovo post' + (p.titolo ? ': ' + esc(p.titolo) : '') + ' ↗';
+            b.title = 'Post aggiunto al calendario dopo l\'invio al cliente';
+            after.after(b);
+            if (p.nota) { const n = document.createElement('span'); n.className = 'np-n'; n.innerHTML = esc(p.nota); b.after(n); }
+          });
         });
       });
     } catch (e) { /* niente */ }
