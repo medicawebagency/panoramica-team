@@ -5440,7 +5440,7 @@ function renderBacheca() {
       if (sel) sel.addEventListener('change', () => { if (sel.value) { sel.disabled = true; progMove(p, sel.value); } });
       const card = h('li', { class: 'wk-card prog', draggable: !ro() ? 'true' : null },
         h('div', { class: 'wk-c1' }, h('span', { class: 'wk-ok', 'aria-hidden': 'true' }, '🗓'), h('button', { class: 'wk-tx', type: 'button', title: 'Segna quanti post hai programmato', onclick: () => dlgCop(p.c, mkCur()) }, h('span', { class: 'wk-cli' }, str(p.c.cliente)), h('span', { class: 'wk-t' }, progTit(p.dal || addDays(p.e, 1))))),
-        h('div', { class: 'wk-c2' }, progUrg(p.dal || addDays(p.e, 1)) ? h('span', { class: 'wk-ctx' }, '🔥 Urgente') : null, !ro() ? h('button', { class: 'wk-btn wk-visto', type: 'button', title: 'Segna quanti post hai programmato e fino a quando', onclick: () => dlgCop(p.c, mkCur()) }, '✓ Programmati') : null, sel));
+        h('div', { class: 'wk-c2' }, progUrg(p.dal || addDays(p.e, 1)) ? h('span', { class: 'wk-ctx' }, '🔥 Urgente') : null, str(p.c.progNota) ? h('span', { class: 'wk-ctx', style: 'flex-basis:100%' }, '⚠️ ' + str(p.c.progNota)) : null, !ro() ? h('button', { class: 'wk-btn wk-visto', type: 'button', title: 'Segna quanti post hai programmato e fino a quando', onclick: () => dlgCop(p.c, mkCur()) }, '✓ Programmati') : null, sel));
       if (!ro()) { card.addEventListener('dragstart', (ev) => { try { ev.dataTransfer.setData('text/plain', key); ev.dataTransfer.effectAllowed = 'move'; } catch (er) { /* niente */ } card.classList.add('dragging'); }); card.addEventListener('dragend', () => card.classList.remove('dragging')); }
       return card; };
     // mese prima non finito di programmare: task a parte, urgente, in cima a oggi
