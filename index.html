@@ -774,7 +774,8 @@ details.closed-proj summary { cursor: pointer; font-weight: 700; color: var(--mu
 .port-box li { display: grid; grid-template-columns: 82px 1fr auto; gap: 8px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
 .port-d { font-weight: 700; } .port-t { min-width: 0; overflow-wrap: anywhere; }
 .port-s { font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 2px 9px; background: var(--soft); color: var(--muted); white-space: nowrap; }
-.port-box li.ok .port-s { background: var(--ok-bg); color: var(--ok); } .port-box li.rev .port-s { background: var(--doing-bg); color: var(--doing); }
+.port-g { margin: 6px 0 2px; font-size: 13px; } .port-box li.fatto { grid-template-columns: 122px 1fr auto; } .port-box li.fatto .port-d { white-space: nowrap; }
+.port-box li.ok .port-s, .port-box li.fatto .port-s { background: var(--ok-bg); color: var(--ok); } .port-box li.rev .port-s { background: var(--doing-bg); color: var(--doing); }
 .wk-ore { font-size: 11px; font-weight: 800; background: var(--wk-h, #fbe1ea); color: var(--wk-oret, #7a3c4f); border-radius: 999px; padding: 2px 9px; } .wk-ore.urg { background: #fde3c8; color: #7a4a14; }
 .wk-btn { font: inherit; font-size: 11px; font-weight: 700; border: 1px solid var(--wk-btnl, #ecd9b0); background: var(--wk-btnb, #fffdf5); border-radius: 999px; padding: 3px 10px; cursor: pointer; } .wk-btn:hover { background: var(--wk-h, #fbe1ea); }
 .wk-sel { font: inherit; font-size: 11px; font-weight: 700; border: 1px solid var(--wk-btnl, #ecd9b0); background: var(--wk-btnb, #fffdf5); border-radius: 999px; padding: 3px 8px; cursor: pointer; max-width: 150px; }
@@ -4315,9 +4316,12 @@ const PORT_URL = 'https://medicaweb-clienti.netlify.app/team-5av6kvmg1g/';
 const portBox = (c) => { const p = portOf(c); if (!p) return null;
   const st = (x) => (x.p ? ['fatto', 'Programmato'] : x.s === 'ok' || p.fatto ? ['ok', 'Approvato'] : x.s === 'rev' ? ['rev', 'Chiesta modifica'] : ['att', 'Aspetta l\'ok']);
   return h('div', { class: 'port-box' },
-    h('div', { class: 'port-h' }, h('b', null, p.fatto && p.mancaPort ? 'Approvati tutti i post' : p.ok + ' di ' + p.tot + ' post approvati'), h('a', { class: 'btn sm', href: PORT_URL, target: '_blank', rel: 'noopener' }, 'Portale revisioni ↗')),
+    h('div', { class: 'port-h' }, h('b', null, p.fatto && p.mancaPort ? 'Approvati tutti i post' : (p.prog ? p.prog + ' di ' + p.tot + ' post programmati' + (p.prog < p.tot ? ' · ' + p.ok + ' approvati' : '') : p.ok + ' di ' + p.tot + ' post approvati')), h('a', { class: 'btn sm', href: PORT_URL, target: '_blank', rel: 'noopener' }, 'Portale revisioni ↗')),
     p.fatto && p.mancaPort ? h('p', { class: 'meta', style: 'margin:0' }, 'Segnato approvato qui in Panoramica. Nel portale ' + (p.mancaPort === 1 ? 'manca ancora 1 post' : 'mancano ancora ' + p.mancaPort + ' post') + ': se il cliente ha dato l\'ok a voce, segnalo anche lì con «Segna come approvato».') : null,
-    h('ul', null, p.post.map((x) => { const z = st(x); return h('li', { class: z[0] }, h('span', { class: 'port-d' }, fmtDay(x.d)), h('span', { class: 'port-t' }, str(x.t)), h('span', { class: 'port-s' }, z[1])); })),
+    // con almeno un post programmato: prima quelli già programmati (giorno e ora di uscita), poi quelli che mancano
+    ...(p.prog ? [['✅ Programmati (' + p.prog + ')', p.post.filter((x) => x.p)], ['⏳ Non ancora programmati (' + (p.tot - p.prog) + ')', p.post.filter((x) => !x.p)]] : [['', p.post]]).filter((g) => g[1].length).flatMap((g) => [g[0] ? h('h4', { class: 'port-g' }, g[0]) : null,
+      h('ul', null, g[1].map((x) => { const z = st(x); return h('li', { class: z[0] }, h('span', { class: 'port-d' }, fmtDay(x.d) + (x.p && str(x.h) ? ' · ' + x.h : '')), h('span', { class: 'port-t' }, str(x.t)), h('span', { class: 'port-s' }, z[1])); }))]),
+    p.prog && (copOf(c, mkCur()) || {}).at ? h('p', { class: 'meta', style: 'margin:0' }, 'Programmazione segnata il ' + fmtWhen(copOf(c, mkCur()).at)) : null,
     p.at ? h('p', { class: 'meta', style: 'margin:0' }, 'Dal portale revisioni, aggiornato ' + fmtWhen(p.at)) : null); };
 const apParz = (c) => { const x = ((c && c.fasi) || {}).approvato || {}; if (x.s === 'done') return null; const p = x.parz && num(x.parz.n) > 0 ? x.parz : null; const q = portOf(c);
   return q && q.ok && !q.tutto && q.ok >= num(p && p.n) ? { n: q.ok, tot: q.tot, quali: q.via.length ? portQuali(q) : '', at: q.at, portale: true } : p; };
@@ -4387,7 +4391,7 @@ function dlgCop(c, mk) {
   const dI = h('input', { type: 'date', class: 'mod-sel' }); dI.value = str(x.d);
   const body = [h('p', { class: 'meta', style: 'margin:0' }, 'Calendario di ' + mkName(mk) + ': ' + tot + ' post. Scrivi fino a quale post hai programmato e fino a che giorno i post sono coperti.'),
     h('div', { class: 'row2' }, field('Post programmati', h('div', { style: 'display:flex;gap:8px;align-items:center' }, nI, h('span', { class: 'meta' }, 'di ' + tot), h('button', { class: 'btn sm', type: 'button', onclick: () => { nI.value = String(tot); } }, 'Tutti'))), field('Coperti fino al', dI)),
-    x.by ? h('p', { class: 'meta' }, 'Ultimo aggiornamento: ' + ((member(x.by) || {}).nome || '') + ', ' + fmtWhen(x.at)) : null,
+    x.by ? h('p', { class: 'meta' }, 'Ultimo aggiornamento: ' + ((member(x.by) || {}).nome || (x.by === 'claude' ? 'Claude' : '')) + ', ' + fmtWhen(x.at)) : null,
     mk === mkCur() ? portBox(c) : null];
   const foot = [x.d || x.n ? h('button', { class: 'btn', type: 'button', onclick: async () => { closeDlg(); if (await save('social/' + c.id, { progCop: { [mk]: { __delete__: true } }, agg: stamp() })) toast('Tolto'); } }, 'Togli') : h('span'),
     h('div', { class: 'btn-row' }, h('button', { class: 'btn', type: 'button', onclick: closeDlg }, 'Annulla'), h('button', { class: 'btn primary', type: 'button', onclick: async () => {
@@ -4448,8 +4452,18 @@ function copBk0(m) {
       h('button', { class: 'mod-tx', type: 'button', onclick: () => dlgCop(c, copEnd(c).slice(0, 7) === mkCur() ? mkCur() : copEnd(c).slice(0, 7)) }, h('span', { class: 'mod-t' }, h('b', null, str(c.cliente)), ' · programmare i post dopo il ' + fmtDay(st.e)), h('span', { class: 'bk-meta' }, h('span', { class: 'pill mod' }, st.txt))),
       h('span')))));
 }
+// attività tolte dalla propria bacheca (doppioni, lavori che non servono più): restano negli altri posti e si possono rimettere
+const bkNasc = (k) => arr((S.bkDoc[k] || {}).nascoste);
+async function bkTogli(k, it, on) {
+  const doc = S.bkDoc[k] || {}; const cur = arr(doc.nascoste).filter((x) => x && x.key !== it.key);
+  const nascoste = on ? [...cur, { key: it.key, cli: str(it.cli), t: str(it.t), at: new Date().toISOString() }].slice(-200) : cur;
+  S.bkDoc = { ...S.bkDoc, [k]: { ...doc, nascoste } }; render();
+  await save('bacheca/' + k, { nascoste, agg: stamp() }, 'upsert');
+  if (on) toastUndo('Tolta dalla bacheca: ' + str(it.cli) + ' · ' + str(it.t), () => bkTogli(k, it, false));
+}
 function bkBuckets(k) {
-  const { out, prossime } = bkTasks(k);
+  const nasK = new Set(bkNasc(k).map((x) => x.key));
+  const { out: out0, prossime } = bkTasks(k); const out = out0.filter((it) => !nasK.has(it.key));
   const td = today();
   let d1 = addDays(td, 1);
   const hasOn = (d) => out.some((it) => it.sess.some((z) => z.d === d));
@@ -5413,6 +5427,9 @@ function renderBacheca() {
           h('div', { style: 'display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px' }, mks.map((mk) => { const L = g[c][mk]; const np = L.reduce((n, x) => n + (arr((x.m.rv || {}).posts).length || 1), 0);
             return h('button', { class: 'btn sm', type: 'button', title: 'Apri tutte le correzioni di questo calendario', onclick: () => rvArchView(c, mk, L) }, '📅 ' + (/^\d{4}-\d{2}$/.test(mk) ? cap1(mkName(mk)) : mk), h('span', { class: 'meta', style: 'margin-left:6px' }, np + (np === 1 ? ' post' : ' post'))); }))); })));
     return det; })() : null;
+  const nasL = bkNasc(m.k);
+  const nasSec = nasL.length ? h('details', { class: 'bk-lav', id: 'bk-s-nasc' }, h('summary', { class: 'bk-lav-h', style: 'cursor:pointer' }, h('h3', null, '🗑 Attività tolte · ' + nasL.length), h('span', { class: 'meta' }, 'le hai tolte dalla bacheca: se ti servono ancora, rimettile')),
+    h('ul', { class: 'bk-lav-l' }, [...nasL].reverse().map((x) => h('li', null, h('span', { class: 'bk-lav-t' }, h('b', null, str(x.cli)), ' · ' + str(x.t)), h('span', { class: 'meta' }, fmtWhen(x.at)), !ro() ? h('button', { class: 'btn sm', type: 'button', onclick: () => bkTogli(m.k, x, false) }, 'Rimetti') : null)))) : null;
   const urgSec = urgL.length ? h('section', { class: 'bk-lav bk-urg', id: 'bk-s-urg' }, h('div', { class: 'bk-lav-h' }, h('h3', null, '🔥 Urgenti'), h('span', { class: 'meta' }, 'vengono prima di tutto il resto')),
     h('ul', { class: 'bk-lav-l' }, urgL.map((it) => h('li', null,
       h('button', { class: 'bk-lav-t', type: 'button', onclick: () => (it.edit ? it.edit() : it.open ? it.open() : null) }, h('b', null, str(it.cli)), ' · ' + str(it.t)),
@@ -5485,7 +5502,8 @@ function renderBacheca() {
           !ro() ? h('button', { class: 'wk-btn wk-fatto', type: 'button', title: 'Segna come fatta e scrivi quanto ci hai messo', onclick: () => complete(it) }, '✔ Fatto') : null,
           isT && !ro() && !it.fuoriC ? h('button', { class: 'wk-btn', type: 'button', title: 'Sposta a ' + fmtDay(nextWorkday(td)), onclick: async (e) => { e.currentTarget.disabled = true; await rimanda(it, m.k); } }, '⏭ Domani') : null,
           sel,
-          it.open ? h('button', { class: 'wk-btn', type: 'button', title: 'Apri nel calendario o nel progetto', 'aria-label': 'Apri ' + str(it.cli), onclick: it.open }, '↗') : null));
+          it.open ? h('button', { class: 'wk-btn', type: 'button', title: 'Apri nel calendario o nel progetto', 'aria-label': 'Apri ' + str(it.cli), onclick: it.open }, '↗') : null,
+          !ro() && it.key ? h('button', { class: 'wk-btn', type: 'button', title: 'Togli dalla bacheca: un doppione o un lavoro che non serve più', 'aria-label': 'Togli ' + str(it.cli) + ' · ' + str(it.t), onclick: () => bkTogli(m.k, it, true) }, '🗑') : null));
       if (!ro() && it.key) { card.addEventListener('dragstart', (e) => { try { e.dataTransfer.setData('text/plain', it.key); e.dataTransfer.effectAllowed = 'move'; } catch (er) { /* niente */ } card.classList.add('dragging'); }); card.addEventListener('dragend', () => card.classList.remove('dragging')); }
       return card;
     };
@@ -5493,7 +5511,8 @@ function renderBacheca() {
     const pSp = (S.bkDoc[m.k] || {}).progSposta || {};
     // se il mese ha una data di partenza della programmazione (es. tutti dal 4 gennaio, D'Altorio dall'11), il promemoria arriva 7 giorni prima; altrimenti 10 giorni prima che finiscano i post coperti
     const progDal = (c) => { const x = str(c.progDal) || str(S.cfg && S.cfg.progDal); return /^\d{4}-\d{2}-\d{2}$/.test(x) && (x.slice(0, 7) === mkCur() || !!str(c.progDal)) ? x : ''; };
-    const progs = arr(S.social).filter((c) => c && !c.pausa && copChi(c) === m.k && (copEnd(c) || progDal(c)) && !(progDal(c) && num((copOf(c, mkCur()) || {}).n) >= postOf(c))).map((c) => { const dal = progDal(c); const e = dal ? addDays(dal, -1) : copEnd(c); let d0 = dal ? addDays(dal, -7) : addDays(e, -10); if (d0 < td) d0 = td; while (!isWork(d0)) d0 = addDays(d0, 1); const sp = pSp[c.id]; const dd = sp && sp.e === e && str(sp.d) >= td ? sp.d : d0; return { c, e, d: dd, dal }; });
+    const nasP = new Set(bkNasc(m.k).map((x) => x.key));
+    const progs = arr(S.social).filter((c) => c && !nasP.has('cop:' + c.id) && !c.pausa && copChi(c) === m.k && (copEnd(c) || progDal(c)) && !(progDal(c) && num((copOf(c, mkCur()) || {}).n) >= postOf(c))).map((c) => { const dal = progDal(c); const e = dal ? addDays(dal, -1) : copEnd(c); let d0 = dal ? addDays(dal, -7) : addDays(e, -10); if (d0 < td) d0 = td; while (!isWork(d0)) d0 = addDays(d0, 1); const sp = pSp[c.id]; const dd = sp && sp.e === e && str(sp.d) >= td ? sp.d : d0; return { c, e, d: dd, dal }; });
     const progMove = async (p, d) => { const doc = S.bkDoc[m.k] || {}; const ps = { ...(doc.progSposta || {}), [p.c.id]: { d, e: p.e } }; S.bkDoc = { ...S.bkDoc, [m.k]: { ...doc, progSposta: ps } }; render(); await save('bacheca/' + m.k, { progSposta: ps, agg: stamp() }, 'upsert'); toast(str(p.c.cliente) + ': programmazione spostata a ' + fmtDay(d)); };
     const progCard = (p) => { const key = 'cop:' + p.c.id; wMap[key] = { cop: p, d: p.d };
       const opts = [...wDays.filter((x) => x >= td && x !== p.d && isWork(x)), nextMon].map((x) => h('option', { value: x }, cap1(fmtDay(x)) + (x === nextMon ? ' (prossima settimana)' : '')));
@@ -5501,7 +5520,8 @@ function renderBacheca() {
       if (sel) sel.addEventListener('change', () => { if (sel.value) { sel.disabled = true; progMove(p, sel.value); } });
       const card = h('li', { class: 'wk-card prog', draggable: !ro() ? 'true' : null },
         h('div', { class: 'wk-c1' }, h('span', { class: 'wk-ok', 'aria-hidden': 'true' }, '🗓'), h('button', { class: 'wk-tx', type: 'button', title: 'Segna quanti post hai programmato', onclick: () => dlgCop(p.c, mkCur()) }, h('span', { class: 'wk-cli' }, str(p.c.cliente)), h('span', { class: 'wk-t' }, progTit(p.dal || addDays(p.e, 1))))),
-        h('div', { class: 'wk-c2' }, progUrg(p.dal || addDays(p.e, 1)) ? h('span', { class: 'wk-ctx' }, '🔥 Urgente') : null, portRiga(p.c), str(p.c.progNota) ? h('span', { class: 'wk-ctx', style: 'flex-basis:100%' }, '⚠️ ' + str(p.c.progNota)) : null, !ro() ? h('button', { class: 'wk-btn wk-visto', type: 'button', title: 'Segna quanti post hai programmato e fino a quando', onclick: () => dlgCop(p.c, mkCur()) }, '✓ Programmati') : null, sel));
+        h('div', { class: 'wk-c2' }, progUrg(p.dal || addDays(p.e, 1)) ? h('span', { class: 'wk-ctx' }, '🔥 Urgente') : null, portRiga(p.c), str(p.c.progNota) ? h('span', { class: 'wk-ctx', style: 'flex-basis:100%' }, '⚠️ ' + str(p.c.progNota)) : null, !ro() ? h('button', { class: 'wk-btn wk-visto', type: 'button', title: 'Segna quanti post hai programmato e fino a quando', onclick: () => dlgCop(p.c, mkCur()) }, '✓ Programmati') : null, sel,
+          !ro() ? h('button', { class: 'wk-btn', type: 'button', title: 'Togli dalla bacheca: un doppione o una programmazione che non serve più', onclick: () => bkTogli(m.k, { key: key, cli: str(p.c.cliente), t: progTit(p.dal || addDays(p.e, 1)) }, true) }, '🗑') : null));
       if (!ro()) { card.addEventListener('dragstart', (ev) => { try { ev.dataTransfer.setData('text/plain', key); ev.dataTransfer.effectAllowed = 'move'; } catch (er) { /* niente */ } card.classList.add('dragging'); }); card.addEventListener('dragend', () => card.classList.remove('dragging')); }
       return card; };
     // mese prima non finito di programmare: task a parte, urgente, in cima a oggi
@@ -5587,7 +5607,7 @@ function renderBacheca() {
             wkOff !== 0 ? h('button', { class: 'wk-btn', type: 'button', onclick: () => { S.wkOff = 0; render(); } }, 'Torna a oggi') : null),
           h('button', { class: 'wk-navb', type: 'button', onclick: () => { S.wkOff = wkOff + 1; render(); } }, 'Settimana dopo →'))),
       bkModSec(m, 'chieste'),
-      h('div', { class: 'bk-drawers' }, drawer('bk-s-dopo', 'Dalla prossima settimana', '', B.dopo.filter((it) => !wDays.includes(str(it.giorno))), { day: true }), drawer('bk-s-nopl', 'Senza un giorno', 'aprile e scegli quando farle', B.nopl.filter((it) => !it.urg && !autoD[it.key]), {})), archSec].filter(Boolean));
+      h('div', { class: 'bk-drawers' }, drawer('bk-s-dopo', 'Dalla prossima settimana', '', B.dopo.filter((it) => !wDays.includes(str(it.giorno))), { day: true }), drawer('bk-s-nopl', 'Senza un giorno', 'aprile e scegli quando farle', B.nopl.filter((it) => !it.urg && !autoD[it.key]), {})), archSec, nasSec].filter(Boolean));
     if (VMIN.includes(m.k)) {
       // bacheca essenziale: messaggi di Camilla (revisioni e tag), calendario, cose senza data in fondo
       const ws = $('bk-body').querySelector('.wk-sec'); const nl = B.nopl.filter((it) => !it.urg);
@@ -5595,7 +5615,7 @@ function renderBacheca() {
         h('div', { class: 'bk-lav-h' }, h('h3', null, '📨 Messaggi da Camilla'), h('span', { class: 'meta' }, 'revisioni e tag')),
         rvSec, tagFast, tagSec,
         !rvSec && !tagFast && !tagSec ? h('p', { class: 'meta', style: 'margin:6px 0 0' }, 'Nessun messaggio nuovo.') : null);
-      $('bk-body').replaceChildren(...[shBanner(), anBar(m.k), cmsg, ws, nl.length ? section('bk-s-nopl', 'Senza una data', 'non hanno ancora un giorno: scegli tu quando farle', nl, { day: true }) : null, mandSec, archSec].filter(Boolean));
+      $('bk-body').replaceChildren(...[shBanner(), anBar(m.k), cmsg, ws, nl.length ? section('bk-s-nopl', 'Senza una data', 'non hanno ancora un giorno: scegli tu quando farle', nl, { day: true }) : null, mandSec, archSec, nasSec].filter(Boolean));
       wkShown = true;
     } else if (capo) wkShown = true; else wkEl = $('bk-body').querySelector('.wk-sec');
   }
@@ -5623,7 +5643,7 @@ function renderBacheca() {
       x.cli0 && !ro() ? h('span', { class: 'bk-right' }, h('button', { class: 'btn sm', type: 'button', title: 'Il cliente ha risposto e va bene così', onclick: async () => { await cliRisposta(x, true); } }, '✓ Ha approvato'), h('button', { class: 'btn sm', type: 'button', title: 'Il cliente ha chiesto modifiche: scrivile e mandale a chi le deve fare', onclick: () => dlgMod(x.task && x.task.key ? x.task : taskFromKey(x.key, x)) }, '✏️ Ci sono modifiche')) : h('span'), h('button', { class: 'bk-open', type: 'button', 'aria-label': 'Apri', onclick: x.open }, '↗')))), inBox('bk-s-supp', 'supp', '🤝 Ci pensa ' + [...new Set(B.supp.map((x) => (member(x.supp) || {}).nome || x.supp))].join(' e '), 'attività tue in cui c\'è il supporto di una collega: restano qui per tenerle d\'occhio, le ore sono sue', B.supp.map((x) => h('li', { class: 'bk-row rev-row' }, av(x.supp, true),
       h('button', { class: 'bk-main', type: 'button', onclick: x.open }, h('span', { class: 'bk-t' }, str(x.cli) + ' · ' + str(x.t)),
         h('span', { class: 'bk-meta' }, h('span', { class: 'pill supp' }, '🤝 Supporto di ' + ((member(x.supp) || {}).nome || x.supp)), x.giorno ? h('span', { class: 'kind' }, fmtDate(x.giorno) + (x.ore ? ' · ' + fmtH(x.ore) : '')) : null, x.st === 'doing' ? h('span', { class: 'pill doing' }, 'In corso') : null)),
-      h('span'), h('button', { class: 'bk-open', type: 'button', 'aria-label': 'Apri', onclick: x.open }, '↗'))))].filter(Boolean); return bx.length ? h('div', { class: 'ib-grid' + (bx.length === 1 ? ' one' : '') }, bx) : null; })(), archSec].filter(Boolean));
+      h('span'), h('button', { class: 'bk-open', type: 'button', 'aria-label': 'Apri', onclick: x.open }, '↗'))))].filter(Boolean); return bx.length ? h('div', { class: 'ib-grid' + (bx.length === 1 ? ' one' : '') }, bx) : null; })(), archSec, nasSec].filter(Boolean));
   if (wkEl) $('bk-body').append(h('h2', { style: 'margin:26px 0 10px;font-size:20px' }, '📅 La tua settimana'), wkEl);
   }
   const ne = $('bk-note'); const mineB = mine && mine.k === m.k;
