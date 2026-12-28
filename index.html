@@ -775,7 +775,7 @@ details.closed-proj summary { cursor: pointer; font-weight: 700; color: var(--mu
 .wk-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 10px 12px; background: var(--wk-h, #fbe1ea); border: 1px solid var(--wk-hl, #f3c6d4); border-radius: 14px; }
 .wk-navb { font: inherit; font-size: 13px; font-weight: 800; border: 1px solid var(--wk-line, #f1dca6); background: var(--wk-bg, #fff8dc); color: var(--ink, #0c283a); border-radius: 999px; padding: 7px 16px; cursor: pointer; } .wk-navb:hover { background: var(--wk-drop, #fff2c2); }
 .wk-navm { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; text-align: center; }
-.wk-card.prog { background: var(--wk-prog, #fff4fa); border-color: var(--wk-progl, #f0c9d8); } .wk-card.prog.fin { background: #fbf1cf; border-color: #e0b93a; } .bk-fin { border-left: 4px solid #e0b93a; } .sx-riparte { font-size: 11px; font-weight: 700; color: var(--accent-ink, var(--accent)); white-space: nowrap; }
+.wk-card.prog, .wk-card.prog.fin { background: #e9f4fc; border-color: #a9d1ee; } /* programmazioni: sempre azzurre; i calendari restano bianchi */ .bk-fin { border-left: 4px solid #e0b93a; } .sx-riparte { font-size: 11px; font-weight: 700; color: var(--accent-ink, var(--accent)); white-space: nowrap; }
 .wk-cop > * { margin: 4px 0 8px !important; padding: 10px !important; border-radius: 12px !important; } .wk-cop h3 { font-size: 13px !important; } .wk-cop p { font-size: 12px; }
 .wk-msg { background: var(--wk-msg, #fdeef3) !important; border-color: var(--wk-msgl, #f3c3d2) !important; } .wk-msg .bk-lav, .wk-msg .ib { margin-top: 8px; } .sx-prog3h { display: grid; grid-template-columns: 1fr 0.8fr 1fr; gap: 3px; } .sx-prog3h i { font-style: normal; }
 .sx-cop { display: flex; justify-content: center; gap: 2px; align-items: center; text-align: center; height: 100%; min-height: 30px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); font: inherit; font-size: 12.5px; color: var(--ink); cursor: pointer; padding: 0 4px; }
@@ -4029,7 +4029,7 @@ function bkTasks(k) {
     if (x.s === 'done' || !x.chi.includes(k)) return;
     const task = taskS(c, f); if (inRevDa(task.key, k)) return;
     // la programmazione arriva come promemoria nella settimana (7 giorni prima della partenza): qui niente doppione senza data
-    if (f.k === 'programmato' && !x.sess.length && x.s !== 'doing' && !sc[f.k]) return;
+    if (f.k === 'programmato' && !x.sess.some((z) => !z.ok)) return;
     out.push({ key: task.key, kind: 'social', cli: str(c.cliente), cat: catOf(c), t: x.tit || (f.k === 'approvazione' ? 'Mandare il calendario al cliente' : f.n), ctx: x.tit ? 'Calendario' : 'Calendario' + (mese ? ' di ' + mese : ''), st: x.s, due: str(sc[f.k]), urg: false, task, others: x.chi.filter((z) => z !== k),
       open: () => { setTab('social'); dlgCell(c, f); },
       done: async () => { if (await save('social/' + c.id, { fasi: { [f.k]: { s: 'done' } }, agg: stamp() })) toast('Fatto: ' + str(c.cliente) + ' · ' + f.n); } });
@@ -5414,11 +5414,11 @@ function renderBacheca() {
       const li0 = row(it, { ordKey: isT ? td : 'wk', flat: true });
       const cb = (li0 && li0.querySelector && li0.querySelector('input[type="checkbox"]')) || h('span');
       const slit = isT && (it.carry || it.scaduta);
-      const isProg = /:programmato$/.test(str(it.key));
+      const isFaseP = /:programmato$/.test(str(it.key)); const isProg = isFaseP || /programm/i.test(str(it.t));
       const card = h('li', { class: 'wk-card' + (isProg ? ' prog' : '') + (it.urg ? ' urg' : ''), draggable: !ro() && it.key ? 'true' : null, 'data-key': it.key || '' },
         h('div', { class: 'wk-c1' }, cb, h('button', { class: 'wk-tx', type: 'button', title: 'Apri la scheda dell\'attività', onclick: () => (it.edit ? it.edit() : dlgPlan(it.task)) },
-          it.mia ? null : h('span', { class: 'wk-cli' }, str(it.cli)), h('span', { class: 'wk-t' }, isProg ? progTit(progDalOf((S.social || []).find((z) => z && z.id === str(it.key).split(':')[1]))) : str(it.t)))),
-        h('div', { class: 'wk-c2' }, matPill(it), isProg ? (progUrg(progDalOf((S.social || []).find((z) => z && z.id === str(it.key).split(':')[1]))) ? h('span', { class: 'wk-ctx' }, '🔥 Urgente') : null) : it.ctx ? h('span', { class: 'wk-ctx' }, str(it.ctx)) : null,
+          it.mia ? null : h('span', { class: 'wk-cli' }, str(it.cli)), h('span', { class: 'wk-t' }, isFaseP ? progTit(progDalOf((S.social || []).find((z) => z && z.id === str(it.key).split(':')[1]))) : str(it.t)))),
+        h('div', { class: 'wk-c2' }, matPill(it), isFaseP ? (progUrg(progDalOf((S.social || []).find((z) => z && z.id === str(it.key).split(':')[1]))) ? h('span', { class: 'wk-ctx' }, '🔥 Urgente') : null) : it.ctx ? h('span', { class: 'wk-ctx' }, str(it.ctx)) : null,
           it.urg ? h('span', { class: 'wk-urg' }, '🔴 Urgente') : null, it.auto ? h('span', { class: 'wk-auto' }, 'messa qui in base alle ore') : null, slit ? h('span', { class: 'wk-ore' }, 'slittata') : null,
           it.ore ? h('span', { class: 'wk-ore' }, fmtH(it.ore)) : null,
           !ro() ? h('button', { class: 'wk-btn wk-fatto', type: 'button', title: 'Segna come fatta e scrivi quanto ci hai messo', onclick: () => complete(it) }, '✔ Fatto') : null,
