@@ -2706,6 +2706,18 @@ async function rvChiudi(t, esito) {
   if (it) { toast('Fatto: la tua ' + it.t + ' è chiusa, ' + dove); dlgTempo(me.k, it); } else toast('Fatto: tolta da "Da rivedere", ' + dove);
 }
 // Revisione raggruppata: giudizio generale + più post nella stessa scheda (rv.posts)
+// archivio: tutte le correzioni di un calendario in un'unica finestra, dalla più vecchia
+function rvArchView(cli, mk, L) {
+  const sec = (cls, lab, txt, copy) => str(txt).trim() ? h('section', { class: 'rv-sec ' + cls },
+    h('div', { class: 'rv-sec-h' }, h('h3', null, lab), copy ? h('button', { class: 'btn sm', type: 'button', onclick: () => rvCopy(str(txt)) }, 'Copia') : null),
+    h('div', { class: 'rv-txt' }, ...linkify(str(txt)))) : null;
+  const items = [...L].sort((a, b) => str(a.m.at).localeCompare(str(b.m.at)));
+  rvLayer('📚 ' + cli + ' · ' + (/^\d{4}-\d{2}$/.test(mk) ? (mkName(mk).charAt(0).toUpperCase() + mkName(mk).slice(1)) : mk), items.length + (items.length === 1 ? ' revisione' : ' revisioni') + ' di ' + [...new Set(items.map((x) => (member(x.m.by) || {}).nome).filter(Boolean))].join(', '),
+    items.map((x) => { const r = x.m.rv || {};
+      return h('div', { style: 'margin:0 0 18px' }, h('h3', { style: 'margin:6px 0 8px;font-size:15px' }, (str(r.titolo) || str(x.d.t)) + ' ', h('span', { class: 'meta', style: 'font-weight:400' }, '· ' + fmtWhen(x.m.at))),
+        ...(arr(r.posts).length ? rvPostsView(r, sec) : [sec('oss', 'Osservazioni', r.oss), h('div', { class: 'rv-cols' }, sec('orig', 'Versione originale', r.orig, true), sec('nuova', 'Versione consigliata', r.nuova, true)), sec('perche', 'Perché questa versione', r.perche)])); }),
+    [h('button', { class: 'btn primary', type: 'button', onclick: rvClose }, 'Chiudi')]);
+}
 function rvPostsView(r, sec) {
   const ps = arr(r.posts);
   const go = (i) => { const el = document.getElementById('rvp-' + i); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
@@ -5353,15 +5365,16 @@ function renderBacheca() {
     rvNuove.length ? h('ul', { class: 'bk-lav-l rvb-l' }, rvNuove.map((x) => rvItem(x, false))) : null,
     rvVecchie.length ? h('details', { class: 'rvb-old' }, h('summary', null, 'Revisioni già lette (' + rvVecchie.length + ')'), h('ul', { class: 'bk-lav-l rvb-l' }, rvVecchie.map((x) => rvItem(x, true)))) : null) : null;
   // archivio delle revisioni ricevute, per cliente: chiuso di base, si apre solo quando serve
-  const archSec = rvAll.length ? (() => { const g = {}; rvAll.forEach((x) => { const c = str(x.d.cli) || 'Altro'; (g[c] = g[c] || []).push(x); });
+  const archSec = rvAll.length ? (() => { const g = {}; rvAll.forEach((x) => { const c = str(x.d.cli) || 'Altro'; const mk = (str(x.d.key).match(/(\d{4}-\d{2})/) || [])[1] || mkFromText(str(x.d.t)) || mkFromText(str((x.m.rv || {}).titolo)) || str(x.m.at).slice(0, 7);
+      ((g[c] = g[c] || {})[mk] = g[c][mk] || []).push(x); });
     const cl = Object.keys(g).sort((a, b) => a.localeCompare(b, 'it'));
     const det = h('details', { class: 'bk-lav rv-arch', id: 'bk-s-arch' },
-      h('summary', { class: 'bk-lav-h', style: 'cursor:pointer' }, h('h3', null, '📚 Revisioni · archivio'), h('span', { class: 'meta' }, 'tutte le revisioni ricevute, divise per cliente: rileggi i commenti per non ripetere gli stessi errori')),
-      h('div', { style: 'display:flex;flex-direction:column;gap:6px;margin-top:8px' }, cl.map((c) => h('details', { class: 'rv-arch-c', style: 'border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--card, #fff)' },
-        h('summary', { style: 'cursor:pointer;font-weight:700' }, c + ' ', h('span', { class: 'meta', style: 'font-weight:400' }, '· ' + g[c].length + (g[c].length === 1 ? ' revisione' : ' revisioni'))),
-        h('ul', { class: 'bk-lav-l rvb-l' }, g[c].map((x) => { const r = x.m.rv || {}; const tt = taskFromKey(x.d.key, x.d);
-          return h('li', { class: 'rvb-it letta' }, h('div', { class: 'rvb-tx' }, h('b', null, str(r.titolo) || str(x.d.t)), h('span', { class: 'meta' }, 'di ' + ((member(x.m.by) || {}).nome || 'qualcuno') + ', ' + fmtWhen(x.m.at) + (arr(r.posts).length ? ' · ' + arr(r.posts).length + ' post' : ''))),
-            h('div', { class: 'btn-row', style: 'margin:0' }, h('button', { class: 'btn sm', type: 'button', onclick: () => rvView(tt, x.m.id) }, 'Apri la revisione'))); }))))));
+      h('summary', { class: 'bk-lav-h', style: 'cursor:pointer' }, h('h3', null, '📚 Revisioni · archivio'), h('span', { class: 'meta' }, 'le correzioni di Camilla per cliente e calendario: rileggile per non ripetere gli stessi errori')),
+      h('div', { style: 'display:flex;flex-direction:column;gap:6px;margin-top:8px' }, cl.map((c) => { const mks = Object.keys(g[c]).sort().reverse();
+        return h('details', { class: 'rv-arch-c', style: 'border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--card, #fff)' },
+          h('summary', { style: 'cursor:pointer;font-weight:700' }, c + ' ', h('span', { class: 'meta', style: 'font-weight:400' }, '· ' + mks.length + (mks.length === 1 ? ' calendario' : ' calendari'))),
+          h('div', { style: 'display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px' }, mks.map((mk) => { const L = g[c][mk]; const np = L.reduce((n, x) => n + (arr((x.m.rv || {}).posts).length || 1), 0);
+            return h('button', { class: 'btn sm', type: 'button', title: 'Apri tutte le correzioni di questo calendario', onclick: () => rvArchView(c, mk, L) }, '📅 ' + (/^\d{4}-\d{2}$/.test(mk) ? cap1(mkName(mk)) : mk), h('span', { class: 'meta', style: 'margin-left:6px' }, np + (np === 1 ? ' post' : ' post'))); }))); })));
     return det; })() : null;
   const urgSec = urgL.length ? h('section', { class: 'bk-lav bk-urg', id: 'bk-s-urg' }, h('div', { class: 'bk-lav-h' }, h('h3', null, '🔥 Urgenti'), h('span', { class: 'meta' }, 'vengono prima di tutto il resto')),
     h('ul', { class: 'bk-lav-l' }, urgL.map((it) => h('li', null,
