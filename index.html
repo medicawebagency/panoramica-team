@@ -5352,6 +5352,17 @@ function renderBacheca() {
     h('div', { class: 'bk-lav-h' }, h('h3', null, '📝 Le tue revisioni'), h('span', { class: 'meta' }, 'originale, osservazioni e versione consigliata: leggile con calma, poi "✓ Letta" e il riquadro sparisce')),
     rvNuove.length ? h('ul', { class: 'bk-lav-l rvb-l' }, rvNuove.map((x) => rvItem(x, false))) : null,
     rvVecchie.length ? h('details', { class: 'rvb-old' }, h('summary', null, 'Revisioni già lette (' + rvVecchie.length + ')'), h('ul', { class: 'bk-lav-l rvb-l' }, rvVecchie.map((x) => rvItem(x, true)))) : null) : null;
+  // archivio delle revisioni ricevute, per cliente: chiuso di base, si apre solo quando serve
+  const archSec = rvAll.length ? (() => { const g = {}; rvAll.forEach((x) => { const c = str(x.d.cli) || 'Altro'; (g[c] = g[c] || []).push(x); });
+    const cl = Object.keys(g).sort((a, b) => a.localeCompare(b, 'it'));
+    const det = h('details', { class: 'bk-lav rv-arch', id: 'bk-s-arch' },
+      h('summary', { class: 'bk-lav-h', style: 'cursor:pointer' }, h('h3', null, '📚 Revisioni · archivio'), h('span', { class: 'meta' }, 'tutte le revisioni ricevute, divise per cliente: rileggi i commenti per non ripetere gli stessi errori')),
+      h('div', { style: 'display:flex;flex-direction:column;gap:6px;margin-top:8px' }, cl.map((c) => h('details', { class: 'rv-arch-c', style: 'border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--card, #fff)' },
+        h('summary', { style: 'cursor:pointer;font-weight:700' }, c + ' ', h('span', { class: 'meta', style: 'font-weight:400' }, '· ' + g[c].length + (g[c].length === 1 ? ' revisione' : ' revisioni'))),
+        h('ul', { class: 'bk-lav-l rvb-l' }, g[c].map((x) => { const r = x.m.rv || {}; const tt = taskFromKey(x.d.key, x.d);
+          return h('li', { class: 'rvb-it letta' }, h('div', { class: 'rvb-tx' }, h('b', null, str(r.titolo) || str(x.d.t)), h('span', { class: 'meta' }, 'di ' + ((member(x.m.by) || {}).nome || 'qualcuno') + ', ' + fmtWhen(x.m.at) + (arr(r.posts).length ? ' · ' + arr(r.posts).length + ' post' : ''))),
+            h('div', { class: 'btn-row', style: 'margin:0' }, h('button', { class: 'btn sm', type: 'button', onclick: () => rvView(tt, x.m.id) }, 'Apri la revisione'))); }))))));
+    return det; })() : null;
   const urgSec = urgL.length ? h('section', { class: 'bk-lav bk-urg', id: 'bk-s-urg' }, h('div', { class: 'bk-lav-h' }, h('h3', null, '🔥 Urgenti'), h('span', { class: 'meta' }, 'vengono prima di tutto il resto')),
     h('ul', { class: 'bk-lav-l' }, urgL.map((it) => h('li', null,
       h('button', { class: 'bk-lav-t', type: 'button', onclick: () => (it.edit ? it.edit() : it.open ? it.open() : null) }, h('b', null, str(it.cli)), ' · ' + str(it.t)),
@@ -5526,7 +5537,7 @@ function renderBacheca() {
             wkOff !== 0 ? h('button', { class: 'wk-btn', type: 'button', onclick: () => { S.wkOff = 0; render(); } }, 'Torna a oggi') : null),
           h('button', { class: 'wk-navb', type: 'button', onclick: () => { S.wkOff = wkOff + 1; render(); } }, 'Settimana dopo →'))),
       bkModSec(m, 'chieste'),
-      h('div', { class: 'bk-drawers' }, drawer('bk-s-dopo', 'Dalla prossima settimana', '', B.dopo.filter((it) => !wDays.includes(str(it.giorno))), { day: true }), drawer('bk-s-nopl', 'Senza un giorno', 'aprile e scegli quando farle', B.nopl.filter((it) => !it.urg && !autoD[it.key]), {}))].filter(Boolean));
+      h('div', { class: 'bk-drawers' }, drawer('bk-s-dopo', 'Dalla prossima settimana', '', B.dopo.filter((it) => !wDays.includes(str(it.giorno))), { day: true }), drawer('bk-s-nopl', 'Senza un giorno', 'aprile e scegli quando farle', B.nopl.filter((it) => !it.urg && !autoD[it.key]), {})), archSec].filter(Boolean));
     if (VMIN.includes(m.k)) {
       // bacheca essenziale: messaggi di Camilla (revisioni e tag), calendario, cose senza data in fondo
       const ws = $('bk-body').querySelector('.wk-sec'); const nl = B.nopl.filter((it) => !it.urg);
@@ -5534,7 +5545,7 @@ function renderBacheca() {
         h('div', { class: 'bk-lav-h' }, h('h3', null, '📨 Messaggi da Camilla'), h('span', { class: 'meta' }, 'revisioni e tag')),
         rvSec, tagFast, tagSec,
         !rvSec && !tagFast && !tagSec ? h('p', { class: 'meta', style: 'margin:6px 0 0' }, 'Nessun messaggio nuovo.') : null);
-      $('bk-body').replaceChildren(...[shBanner(), anBar(m.k), cmsg, ws, nl.length ? section('bk-s-nopl', 'Senza una data', 'non hanno ancora un giorno: scegli tu quando farle', nl, { day: true }) : null, mandSec].filter(Boolean));
+      $('bk-body').replaceChildren(...[shBanner(), anBar(m.k), cmsg, ws, nl.length ? section('bk-s-nopl', 'Senza una data', 'non hanno ancora un giorno: scegli tu quando farle', nl, { day: true }) : null, mandSec, archSec].filter(Boolean));
       wkShown = true;
     } else if (capo) wkShown = true; else wkEl = $('bk-body').querySelector('.wk-sec');
   }
@@ -5562,7 +5573,7 @@ function renderBacheca() {
       x.cli0 && !ro() ? h('span', { class: 'bk-right' }, h('button', { class: 'btn sm', type: 'button', title: 'Il cliente ha risposto e va bene così', onclick: async () => { await cliRisposta(x, true); } }, '✓ Ha approvato'), h('button', { class: 'btn sm', type: 'button', title: 'Il cliente ha chiesto modifiche: scrivile e mandale a chi le deve fare', onclick: () => dlgMod(x.task && x.task.key ? x.task : taskFromKey(x.key, x)) }, '✏️ Ci sono modifiche')) : h('span'), h('button', { class: 'bk-open', type: 'button', 'aria-label': 'Apri', onclick: x.open }, '↗')))), inBox('bk-s-supp', 'supp', '🤝 Ci pensa ' + [...new Set(B.supp.map((x) => (member(x.supp) || {}).nome || x.supp))].join(' e '), 'attività tue in cui c\'è il supporto di una collega: restano qui per tenerle d\'occhio, le ore sono sue', B.supp.map((x) => h('li', { class: 'bk-row rev-row' }, av(x.supp, true),
       h('button', { class: 'bk-main', type: 'button', onclick: x.open }, h('span', { class: 'bk-t' }, str(x.cli) + ' · ' + str(x.t)),
         h('span', { class: 'bk-meta' }, h('span', { class: 'pill supp' }, '🤝 Supporto di ' + ((member(x.supp) || {}).nome || x.supp)), x.giorno ? h('span', { class: 'kind' }, fmtDate(x.giorno) + (x.ore ? ' · ' + fmtH(x.ore) : '')) : null, x.st === 'doing' ? h('span', { class: 'pill doing' }, 'In corso') : null)),
-      h('span'), h('button', { class: 'bk-open', type: 'button', 'aria-label': 'Apri', onclick: x.open }, '↗'))))].filter(Boolean); return bx.length ? h('div', { class: 'ib-grid' + (bx.length === 1 ? ' one' : '') }, bx) : null; })()].filter(Boolean));
+      h('span'), h('button', { class: 'bk-open', type: 'button', 'aria-label': 'Apri', onclick: x.open }, '↗'))))].filter(Boolean); return bx.length ? h('div', { class: 'ib-grid' + (bx.length === 1 ? ' one' : '') }, bx) : null; })(), archSec].filter(Boolean));
   if (wkEl) $('bk-body').append(h('h2', { style: 'margin:26px 0 10px;font-size:20px' }, '📅 La tua settimana'), wkEl);
   }
   const ne = $('bk-note'); const mineB = mine && mine.k === m.k;
